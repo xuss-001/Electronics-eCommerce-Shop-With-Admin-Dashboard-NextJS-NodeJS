@@ -197,15 +197,32 @@ const CheckoutPage = () => {
           }
         }
       } catch (productError) {
+        const rollbackErrors: string[] = [];
         for (const pid of addedProductIds) {
           try {
-            await apiClient.delete(`/api/order-product/${pid}`);
-          } catch {}
+            const delRes = await apiClient.delete(`/api/order-product/${pid}`);
+            if (!delRes.ok) {
+              rollbackErrors.push(pid);
+            }
+          } catch {
+            rollbackErrors.push(pid);
+          }
         }
         try {
-          await apiClient.delete(`/api/orders/${orderId}`);
-        } catch {}
-        toast.error("Failed to add products to order. Order has been cancelled. Please try again.");
+          const orderDelRes = await apiClient.delete(`/api/orders/${orderId}`);
+          if (!orderDelRes.ok && rollbackErrors.length === 0) {
+            rollbackErrors.push(orderId);
+          }
+        } catch {
+          if (rollbackErrors.length === 0) {
+            rollbackErrors.push(orderId);
+          }
+        }
+        if (rollbackErrors.length > 0) {
+          toast.error("Order creation failed and cleanup was incomplete. Please contact support.");
+        } else {
+          toast.error("Failed to add products to order. Order has been cancelled. Please try again.");
+        }
         return;
       }
 
