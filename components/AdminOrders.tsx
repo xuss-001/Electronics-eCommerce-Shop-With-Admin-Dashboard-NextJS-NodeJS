@@ -9,23 +9,24 @@ const AdminOrders = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        const response = await apiClient.get("/api/orders");
-        if (!response.ok) {
-          throw new Error(`Failed to fetch orders (${response.status})`);
-        }
-        const data = await response.json();
-        setOrders(data?.orders);
-      } catch (err: any) {
-        setError(err.message || "Failed to load orders. Please try again later.");
-      } finally {
-        setLoading(false);
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await apiClient.get("/api/orders");
+      if (!response.ok) {
+        throw new Error(`Failed to fetch orders (${response.status})`);
       }
-    };
+      const data = await response.json();
+      setOrders(data?.orders);
+    } catch (err: any) {
+      setError(err.message || "Failed to load orders. Please try again later.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchOrders();
   }, []);
 
@@ -53,7 +54,7 @@ const AdminOrders = () => {
             <p className="text-red-500 text-sm">{error}</p>
             <button
               className="mt-4 px-4 py-2 bg-red-100 text-red-700 rounded-md hover:bg-red-200 text-sm font-medium transition-colors"
-              onClick={() => window.location.reload()}
+              onClick={() => fetchOrders()}
             >
               Retry
             </button>
