@@ -18,7 +18,7 @@ const Pagination = () => {
   const router = useRouter();
   const pathname = usePathname();
   
-  const { page, incrementPage, decrementPage, setPage } = usePaginationStore();
+  const { page, totalPages, incrementPage, decrementPage, setPage } = usePaginationStore();
   const isInternalUpdateRef = useRef(false);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ const Pagination = () => {
     const pageFromUrl = searchParams.get("page");
     if (pageFromUrl) {
       const pageNum = parseInt(pageFromUrl, 10);
-      const clampedPage = isNaN(pageNum) ? 1 : Math.max(1, pageNum);
+      const clampedPage = isNaN(pageNum) ? 1 : Math.max(1, Math.min(pageNum, totalPages));
       
       if (clampedPage !== page) {
         setPage(clampedPage);
@@ -50,10 +50,10 @@ const Pagination = () => {
     } else if (page !== 1) {
       setPage(1);
     }
-  }, [searchParams, setPage, page, pathname, router]);
+  }, [searchParams, setPage, page, totalPages, pathname, router]);
 
   const updateUrlPage = (newPage: number) => {
-    const safePage = Math.max(1, newPage);
+    const safePage = Math.max(1, Math.min(newPage, totalPages));
     const params = new URLSearchParams(searchParams.toString());
     if (safePage === 1) {
       params.delete("page");
@@ -62,11 +62,14 @@ const Pagination = () => {
     }
     isInternalUpdateRef.current = true;
     const queryString = params.toString();
-    router.push(queryString ? `${pathname}?${queryString}` : pathname);
+    router.replace(queryString ? `${pathname}?${queryString}` : pathname);
   };
 
+  const isFirstPage = page <= 1;
+  const isLastPage = page >= totalPages;
+
   const handleDecrement = () => {
-    if (page > 1) {
+    if (!isFirstPage) {
       const newPage = page - 1;
       decrementPage();
       updateUrlPage(newPage);
@@ -74,27 +77,33 @@ const Pagination = () => {
   };
 
   const handleIncrement = () => {
-    const newPage = page + 1;
-    incrementPage();
-    updateUrlPage(newPage);
+    if (!isLastPage) {
+      const newPage = page + 1;
+      incrementPage();
+      updateUrlPage(newPage);
+    }
   };
 
   return (
-    <div className="join flex justify-center py-16">
+    <div className="join flex justify-center items-center py-16 gap-x-2">
       <button
-        className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500"
+        className={`join-item btn btn-lg ${isFirstPage ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-blue-500 text-white hover:bg-white hover:text-blue-500"}`}
         onClick={handleDecrement}
+        disabled={isFirstPage}
+        aria-label="Previous page"
       >
         «
       </button>
-      <button className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500">
-        Page {page}
-      </button>
+      <div className="join-item btn btn-lg bg-blue-500 text-white select-none">
+        Page {page} / {totalPages}
+      </div>
       <button
-        className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500"
+        className={`join-item btn btn-lg ${isLastPage ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-blue-500 text-white hover:bg-white hover:text-blue-500"}`}
         onClick={handleIncrement}
+        disabled={isLastPage}
+        aria-label="Next page"
       >
-        »
+        {isLastPage ? "Last" : "»"}
       </button>
     </div>
   );

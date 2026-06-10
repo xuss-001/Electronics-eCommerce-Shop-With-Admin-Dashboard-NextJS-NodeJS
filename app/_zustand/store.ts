@@ -100,8 +100,15 @@ export const useProductStore = create<State & Actions>()(
       },
     }),
     {
-      name: "products-storage", // name of the item in the storage (must be unique)
-      storage: createJSONStorage(() => sessionStorage), // (optional) by default, 'localStorage' is used
+      name: "products-storage",
+      storage: createJSONStorage(() => sessionStorage),
+      onRehydrateStorage: () => (state) => {
+        if (state && state.products && Array.isArray(state.products)) {
+          const { allQuantity, total } = calculateTotalsFromProducts(state.products);
+          state.allQuantity = allQuantity;
+          state.total = total;
+        }
+      },
     }
   )
 );

@@ -187,62 +187,63 @@ const getAllProducts = asyncHandler(async (request, response) => {
         sortObj = {};
     }
 
+    const PAGE_SIZE = 12;
     let products;
+    let totalCount;
 
-    if (Object.keys(filterObj).length === 0) {
-      products = await prisma.product.findMany({
-        skip: (validatedPage - 1) * 10,
-        take: 12,
-        include: {
-          category: {
-            select: {
-              name: true,
-            },
+    const baseFindManyArgs = {
+      include: {
+        category: {
+          select: {
+            name: true,
           },
         },
-        orderBy: sortObj,
-      });
+      },
+      orderBy: sortObj,
+    };
+
+    if (Object.keys(filterObj).length === 0) {
+      [products, totalCount] = await Promise.all([
+        prisma.product.findMany({
+          ...baseFindManyArgs,
+          skip: (validatedPage - 1) * PAGE_SIZE,
+          take: PAGE_SIZE,
+        }),
+        prisma.product.count(),
+      ]);
     } else {
-      // Security: Handle category filter with proper validation
+      let where;
       if (filterObj.category && filterObj.category.equals) {
-        products = await prisma.product.findMany({
-          skip: (validatedPage - 1) * 10,
-          take: 12,
-          include: {
-            category: {
-              select: {
-                name: true,
-              },
+        where = {
+          ...whereClause,
+          category: {
+            name: {
+              equals: filterObj.category.equals,
             },
           },
-          where: {
-            ...whereClause,
-            category: {
-              name: {
-                equals: filterObj.category.equals,
-              },
-            },
-          },
-          orderBy: sortObj,
-        });
+        };
       } else {
-        products = await prisma.product.findMany({
-          skip: (validatedPage - 1) * 10,
-          take: 12,
-          include: {
-            category: {
-              select: {
-                name: true,
-              },
-            },
-          },
-          where: whereClause,
-          orderBy: sortObj,
-        });
+        where = whereClause;
       }
+      [products, totalCount] = await Promise.all([
+        prisma.product.findMany({
+          ...baseFindManyArgs,
+          skip: (validatedPage - 1) * PAGE_SIZE,
+          take: PAGE_SIZE,
+          where,
+        }),
+        prisma.product.count({ where }),
+      ]);
     }
 
-    return response.json(products);
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    return response.json({
+      items: products,
+      page: validatedPage,
+      pageSize: PAGE_SIZE,
+      totalCount,
+      totalPages,
+    });
   }
 });
 
