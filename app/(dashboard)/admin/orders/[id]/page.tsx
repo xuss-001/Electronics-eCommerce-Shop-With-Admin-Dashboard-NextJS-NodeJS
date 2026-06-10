@@ -46,29 +46,45 @@ const AdminSingleOrder = () => {
     status: "processing",
     total: 0,
   });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const params = useParams<{ id: string }>();
 
   const router = useRouter();
 
+  const fetchOrder = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const [orderRes, productsRes] = await Promise.all([
+        apiClient.get(`/api/orders/${params?.id}`),
+        apiClient.get(`/api/order-product/${params?.id}`),
+      ]);
+
+      if (!orderRes.ok) {
+        throw new Error(`Failed to load order (${orderRes.status})`);
+      }
+      if (!productsRes.ok) {
+        throw new Error(`Failed to load order products (${productsRes.status})`);
+      }
+
+      const orderData: Order = await orderRes.json();
+      const productsData: OrderProduct[] = await productsRes.json();
+
+      setOrder(orderData);
+      setOrderProducts(productsData);
+    } catch (err: any) {
+      setError(err.message || "Failed to load order details. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchOrderData = async () => {
-      const response = await apiClient.get(
-        `/api/orders/${params?.id}`
-      );
-      const data: Order = await response.json();
-      setOrder(data);
-    };
-
-    const fetchOrderProducts = async () => {
-      const response = await apiClient.get(
-        `/api/order-product/${params?.id}`
-      );
-      const data: OrderProduct[] = await response.json();
-      setOrderProducts(data);
-    };
-
-    fetchOrderData();
-    fetchOrderProducts();
+    if (params?.id) {
+      fetchOrder();
+    }
   }, [params?.id]);
 
   const updateOrder = async () => {
@@ -145,14 +161,40 @@ const AdminSingleOrder = () => {
       <DashboardSidebar />
       <div className="flex flex-col gap-y-7 xl:ml-5 w-full max-xl:px-5">
         <h1 className="text-3xl font-semibold">Order details</h1>
-        <div className="mt-5">
-          <label className="w-full">
-            <div>
-              <span className="text-xl font-bold">Order ID:</span>
-              <span className="text-base"> {order?.id}</span>
+
+        {loading && (
+          <div className="flex justify-center items-center py-20">
+            <span className="loading loading-spinner loading-lg text-blue-500"></span>
+          </div>
+        )}
+
+        {error && (
+          <div className="flex flex-col items-center justify-center py-20">
+            <div className="bg-red-50 border border-red-200 rounded-md p-6 max-w-md text-center">
+              <svg className="h-10 w-10 text-red-400 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              </svg>
+              <p className="text-red-700 font-medium mb-2">Failed to load order</p>
+              <p className="text-red-500 text-sm">{error}</p>
+              <button
+                className="mt-4 px-4 py-2 bg-red-100 text-red-700 rounded-md hover:bg-red-200 text-sm font-medium transition-colors"
+                onClick={fetchOrder}
+              >
+                Retry
+              </button>
             </div>
-          </label>
-        </div>
+          </div>
+        )}
+
+        {!loading && !error && (<>
+          <div className="mt-5">
+            <label className="w-full">
+              <div>
+                <span className="text-xl font-bold">Order ID:</span>
+                <span className="text-base"> {order?.id}</span>
+              </div>
+            </label>
+          </div>
         <div className="flex gap-x-2 max-sm:flex-col">
           <div>
             <label className="form-control w-full max-w-xs">
@@ -389,6 +431,7 @@ const AdminSingleOrder = () => {
             </button>
           </div>
         </div>
+        </>)}
       </div>
     </div>
   );
