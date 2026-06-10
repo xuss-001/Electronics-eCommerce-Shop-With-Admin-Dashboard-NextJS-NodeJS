@@ -34,10 +34,18 @@ const SingleProductPage = async ({ params }: SingleProductPageProps) => {
   const product = await data.json();
 
   // sending API request for more than 1 product image if it exists
-  const imagesData = await apiClient.get(
-    `/api/images/${paramsAwaited?.id}`
-  );
-  const images = await imagesData.json();
+  let images: ImageItem[] = [];
+  if (product?.id) {
+    try {
+      const imagesData = await apiClient.get(
+        `/api/images/${product.id}`
+      );
+      images = await imagesData.json() || [];
+    } catch (error) {
+      console.error("Failed to fetch product images:", error);
+      images = [];
+    }
+  }
 
   if (!product || product.error) {
     notFound();

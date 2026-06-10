@@ -23,6 +23,16 @@ export type Actions = {
   clearCart: () => void;
 };
 
+const calculateTotalsFromProducts = (products: ProductInCart[]) => {
+  let allQuantity = 0;
+  let total = 0;
+  products.forEach((item) => {
+    allQuantity += item.amount;
+    total += item.amount * item.price;
+  });
+  return { allQuantity, total };
+};
+
 export const useProductStore = create<State & Actions>()(
   persist(
     (set) => ({
@@ -34,68 +44,58 @@ export const useProductStore = create<State & Actions>()(
           const cartItem = state.products.find(
             (item) => item.id === newProduct.id
           );
+          let newProducts: ProductInCart[];
           if (!cartItem) {
-            return { products: [...state.products, newProduct] };
+            newProducts = [...state.products, newProduct];
           } else {
-            state.products.map((product) => {
+            newProducts = state.products.map((product) => {
               if (product.id === cartItem.id) {
-                product.amount += newProduct.amount;
+                return { ...product, amount: product.amount + newProduct.amount };
               }
+              return product;
             });
           }
-          return { products: [...state.products] };
+          const { allQuantity, total } = calculateTotalsFromProducts(newProducts);
+          return { products: newProducts, allQuantity, total };
         });
       },
       clearCart: () => {
-        set((state: any) => {
-          
-          return {
-            products: [],
-            allQuantity: 0,
-            total: 0,
-          };
-        });
+        return {
+          products: [],
+          allQuantity: 0,
+          total: 0,
+        };
       },
       removeFromCart: (id) => {
         set((state) => {
-          state.products = state.products.filter(
+          const newProducts = state.products.filter(
             (product: ProductInCart) => product.id !== id
           );
-          return { products: state.products };
+          const { allQuantity, total } = calculateTotalsFromProducts(newProducts);
+          return { products: newProducts, allQuantity, total };
         });
       },
 
       calculateTotals: () => {
         set((state) => {
-          let amount = 0;
-          let total = 0;
-          state.products.forEach((item) => {
-            amount += item.amount;
-            total += item.amount * item.price;
-          });
-
-          return {
-            products: state.products,
-            allQuantity: amount,
-            total: total,
-          };
+          const { allQuantity, total } = calculateTotalsFromProducts(state.products);
+          return { allQuantity, total };
         });
       },
       updateCartAmount: (id, amount) => {
         set((state) => {
           const cartItem = state.products.find((item) => item.id === id);
-
           if (!cartItem) {
             return { products: [...state.products] };
-          } else {
-            state.products.map((product) => {
-              if (product.id === cartItem.id) {
-                product.amount = amount;
-              }
-            });
           }
-
-          return { products: [...state.products] };
+          const newProducts = state.products.map((product) => {
+            if (product.id === cartItem.id) {
+              return { ...product, amount: amount };
+            }
+            return product;
+          });
+          const { allQuantity, total } = calculateTotalsFromProducts(newProducts);
+          return { products: newProducts, allQuantity, total };
         });
       },
     }),

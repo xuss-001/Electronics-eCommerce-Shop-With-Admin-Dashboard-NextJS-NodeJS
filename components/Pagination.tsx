@@ -10,16 +10,58 @@
 
 "use client";
 import { usePaginationStore } from "@/app/_zustand/paginationStore";
-import React from "react";
+import React, { useEffect } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
 const Pagination = () => {
-  // getting from Zustand store current page and methods for incrementing and decrementing current page
-  const { page, incrementPage, decrementPage } = usePaginationStore();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  
+  const { page, incrementPage, decrementPage, setPage } = usePaginationStore();
+
+  useEffect(() => {
+    const pageFromUrl = searchParams.get("page");
+    if (pageFromUrl) {
+      const pageNum = parseInt(pageFromUrl, 10);
+      if (!isNaN(pageNum) && pageNum !== page) {
+        setPage(pageNum);
+      }
+    } else if (page !== 1) {
+      setPage(1);
+    }
+  }, [searchParams, setPage, page]);
+
+  const updateUrlPage = (newPage: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (newPage === 1) {
+      params.delete("page");
+    } else {
+      params.set("page", newPage.toString());
+    }
+    const queryString = params.toString();
+    router.push(queryString ? `${pathname}?${queryString}` : pathname);
+  };
+
+  const handleDecrement = () => {
+    if (page > 1) {
+      const newPage = page - 1;
+      decrementPage();
+      updateUrlPage(newPage);
+    }
+  };
+
+  const handleIncrement = () => {
+    const newPage = page + 1;
+    incrementPage();
+    updateUrlPage(newPage);
+  };
+
   return (
     <div className="join flex justify-center py-16">
       <button
         className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500"
-        onClick={() => decrementPage()}
+        onClick={handleDecrement}
       >
         «
       </button>
@@ -28,7 +70,7 @@ const Pagination = () => {
       </button>
       <button
         className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500"
-        onClick={() => incrementPage()}
+        onClick={handleIncrement}
       >
         »
       </button>

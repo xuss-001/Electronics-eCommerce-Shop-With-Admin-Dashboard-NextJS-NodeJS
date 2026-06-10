@@ -44,7 +44,7 @@ export const WishlistModule = () => {
 
   useEffect(() => {
     getUserByEmail();
-  }, [session?.user?.email, wishlist.length]);
+  }, [session?.user?.email]);
   return (
     <>
 
