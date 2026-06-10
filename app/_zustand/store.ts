@@ -105,9 +105,9 @@ export const useProductStore = create<State & Actions>()(
       onRehydrateStorage: () => (state) => {
         if (state && state.products && Array.isArray(state.products)) {
           const { allQuantity, total } = calculateTotalsFromProducts(state.products);
-          state.allQuantity = allQuantity;
-          state.total = total;
+          return { allQuantity, total };
         }
+        return {};
       },
     }
   )
