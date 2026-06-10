@@ -10,7 +10,7 @@
 
 "use client";
 import { usePaginationStore } from "@/app/_zustand/paginationStore";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
 const Pagination = () => {
@@ -19,26 +19,48 @@ const Pagination = () => {
   const pathname = usePathname();
   
   const { page, incrementPage, decrementPage, setPage } = usePaginationStore();
+  const isInternalUpdateRef = useRef(false);
 
   useEffect(() => {
+    if (isInternalUpdateRef.current) {
+      isInternalUpdateRef.current = false;
+      return;
+    }
+
     const pageFromUrl = searchParams.get("page");
     if (pageFromUrl) {
       const pageNum = parseInt(pageFromUrl, 10);
-      if (!isNaN(pageNum) && pageNum !== page) {
-        setPage(pageNum);
+      const clampedPage = isNaN(pageNum) ? 1 : Math.max(1, pageNum);
+      
+      if (clampedPage !== page) {
+        setPage(clampedPage);
+      }
+      
+      if (pageNum !== clampedPage) {
+        const params = new URLSearchParams(searchParams.toString());
+        if (clampedPage === 1) {
+          params.delete("page");
+        } else {
+          params.set("page", clampedPage.toString());
+        }
+        isInternalUpdateRef.current = true;
+        const queryString = params.toString();
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname);
       }
     } else if (page !== 1) {
       setPage(1);
     }
-  }, [searchParams, setPage, page]);
+  }, [searchParams, setPage, page, pathname, router]);
 
   const updateUrlPage = (newPage: number) => {
+    const safePage = Math.max(1, newPage);
     const params = new URLSearchParams(searchParams.toString());
-    if (newPage === 1) {
+    if (safePage === 1) {
       params.delete("page");
     } else {
-      params.set("page", newPage.toString());
+      params.set("page", safePage.toString());
     }
+    isInternalUpdateRef.current = true;
     const queryString = params.toString();
     router.push(queryString ? `${pathname}?${queryString}` : pathname);
   };

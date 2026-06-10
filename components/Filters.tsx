@@ -9,7 +9,7 @@
 // *********************
 
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useSortStore } from "@/app/_zustand/sortStore";
@@ -24,10 +24,10 @@ interface InputCategory {
 
 const Filters = () => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { replace } = useRouter();
 
-  // getting current page number from Zustand store
-  const { page } = usePaginationStore();
+  const { setPage } = usePaginationStore();
 
   const [inputCategory, setInputCategory] = useState<InputCategory>({
     inStock: { text: "instock", isChecked: true },
@@ -36,18 +36,63 @@ const Filters = () => {
     ratingFilter: { text: "rating", value: 0 },
   });
   const { sortBy } = useSortStore();
+  const isInitRef = useRef(true);
+  const prevFiltersRef = useRef("");
+  const prevSortRef = useRef(sortBy);
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    // setting URL params and after that putting them all in URL
-    params.set("outOfStock", inputCategory.outOfStock.isChecked.toString());
-    params.set("inStock", inputCategory.inStock.isChecked.toString());
-    params.set("rating", inputCategory.ratingFilter.value.toString());
-    params.set("price", inputCategory.priceFilter.value.toString());
-    params.set("sort", sortBy);
-    params.set("page", page.toString());
-    replace(`${pathname}?${params}`);
-  }, [inputCategory, sortBy, page]);
+    const inStockParam = searchParams.get("inStock");
+    const outOfStockParam = searchParams.get("outOfStock");
+    const priceParam = searchParams.get("price");
+    const ratingParam = searchParams.get("rating");
+
+    setInputCategory({
+      inStock: {
+        text: "instock",
+        isChecked: inStockParam === null ? true : inStockParam === "true",
+      },
+      outOfStock: {
+        text: "outofstock",
+        isChecked: outOfStockParam === null ? true : outOfStockParam === "true",
+      },
+      priceFilter: {
+        text: "price",
+        value: priceParam === null ? 3000 : Number(priceParam),
+      },
+      ratingFilter: {
+        text: "rating",
+        value: ratingParam === null ? 0 : Number(ratingParam),
+      },
+    });
+  }, [searchParams]);
+
+  useEffect(() => {
+    const currentSig = JSON.stringify(inputCategory);
+    const sortChanged = prevSortRef.current !== sortBy;
+    const filtersChanged = prevFiltersRef.current !== currentSig && prevFiltersRef.current !== "";
+
+    if (isInitRef.current) {
+      isInitRef.current = false;
+      prevFiltersRef.current = currentSig;
+      prevSortRef.current = sortBy;
+      return;
+    }
+
+    if (filtersChanged || sortChanged) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("outOfStock", inputCategory.outOfStock.isChecked.toString());
+      params.set("inStock", inputCategory.inStock.isChecked.toString());
+      params.set("rating", inputCategory.ratingFilter.value.toString());
+      params.set("price", inputCategory.priceFilter.value.toString());
+      params.set("sort", sortBy);
+      params.delete("page");
+      setPage(1);
+      replace(`${pathname}?${params}`);
+    }
+
+    prevFiltersRef.current = currentSig;
+    prevSortRef.current = sortBy;
+  }, [inputCategory, sortBy, searchParams, pathname, replace, setPage]);
 
   return (
     <div>
