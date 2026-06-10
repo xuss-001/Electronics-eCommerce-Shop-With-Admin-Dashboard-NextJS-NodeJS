@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handler = (NextAuth as any)(authOptions);
+// @ts-ignore - next-auth v4 is not fully typed for Next.js 15 App Router (moduleResolution: bundler)
+const nextAuth = NextAuth(authOptions);
 
-export { handler as GET, handler as POST };
+export { nextAuth as GET, nextAuth as POST };
