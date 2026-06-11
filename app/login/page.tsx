@@ -56,7 +56,6 @@ const LoginPage = () => {
       if (res?.error) {
         setError("Invalid email or password");
         toast.error("Invalid email or password");
-        if (res?.url) router.replace("/");
       } else {
         setError("");
         toast.success("Successful login");
@@ -155,6 +154,7 @@ const LoginPage = () => {
                   customWidth="full"
                   textSize="sm"
                   isLoading={isLoading}
+                  loadingText="Signing in..."
                 />
               </div>
             </form>

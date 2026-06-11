@@ -2,7 +2,7 @@
 // Role of the component: Custom button component
 // Name of the component: CustomButton.tsx
 // Developer: Aleksandar Kuzmanovic
-// Version: 1.1
+// Version: 1.2
 // Component call: <CustomButton paddingX={paddingX} paddingY={paddingY} text={text} buttonType={buttonType} customWidth={customWidth} textSize={textSize} />
 // Input parameters: CustomButtonProps interface
 // Output: custom button component
@@ -18,6 +18,7 @@ interface CustomButtonProps {
   customWidth: string;
   textSize: string;
   isLoading?: boolean;
+  loadingText?: string;
   disabled?: boolean;
 }
 
@@ -29,6 +30,7 @@ const CustomButton = ({
   customWidth,
   textSize,
   isLoading = false,
+  loadingText,
   disabled = false,
 }: CustomButtonProps) => {
   return (
@@ -59,7 +61,7 @@ const CustomButton = ({
           ></path>
         </svg>
       )}
-      {text}
+      {isLoading && loadingText ? loadingText : text}
     </button>
   );
 };

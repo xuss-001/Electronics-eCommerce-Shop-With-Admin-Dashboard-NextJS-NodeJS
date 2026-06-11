@@ -238,6 +238,7 @@ const RegisterPage = () => {
                   customWidth="full"
                   textSize="sm"
                   isLoading={isLoading}
+                  loadingText="Signing up..."
                 />
 
                 <p className="text-red-600 text-center text-[16px] my-4">
