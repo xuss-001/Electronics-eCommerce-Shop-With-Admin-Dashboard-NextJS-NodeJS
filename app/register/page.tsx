@@ -26,21 +26,14 @@ const RegisterPage = () => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const name = formData.get("name") as string;
-    const lastname = formData.get("lastname") as string;
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
     const confirmPassword = formData.get("confirmpassword") as string;
+    const acceptTerms = formData.get("accept-terms") as string;
 
-    if (!name || name.trim().length < 2) {
-      setError("Name must be at least 2 characters");
-      toast.error("Name must be at least 2 characters");
-      return;
-    }
-
-    if (!lastname || lastname.trim().length < 2) {
-      setError("Lastname must be at least 2 characters");
-      toast.error("Lastname must be at least 2 characters");
+    if (!acceptTerms) {
+      setError("You must accept our terms and privacy policy");
+      toast.error("You must accept our terms and privacy policy");
       return;
     }
 
@@ -121,42 +114,6 @@ const RegisterPage = () => {
             <form className="space-y-6" onSubmit={handleSubmit}>
               <div>
                 <label
-                  htmlFor="name"
-                  className="block text-sm font-medium leading-6 text-gray-900"
-                >
-                  Name
-                </label>
-                <div className="mt-2">
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    required
-                    className="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="lastname"
-                  className="block text-sm font-medium leading-6 text-gray-900"
-                >
-                  Lastname
-                </label>
-                <div className="mt-2">
-                  <input
-                    id="lastname"
-                    name="lastname"
-                    type="text"
-                    required
-                    className="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:text-sm sm:leading-6"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
                   htmlFor="email"
                   className="block text-sm font-medium leading-6 text-gray-900"
                 >
@@ -215,13 +172,14 @@ const RegisterPage = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
                   <input
-                    id="remember-me"
-                    name="remember-me"
+                    id="accept-terms"
+                    name="accept-terms"
                     type="checkbox"
+                    required
                     className="h-4 w-4 rounded border-gray-300 text-black focus:ring-black"
                   />
                   <label
-                    htmlFor="remember-me"
+                    htmlFor="accept-terms"
                     className="ml-3 block text-sm leading-6 text-gray-900"
                   >
                     Accept our terms and privacy policy
