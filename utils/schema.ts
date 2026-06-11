@@ -3,6 +3,8 @@ import { commonValidations } from "./validation";
 
 // Registration schema with comprehensive validation
 export const registrationSchema = z.object({
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  lastname: z.string().min(2, "Lastname must be at least 2 characters"),
   email: commonValidations.email,
   password: commonValidations.password,
 });

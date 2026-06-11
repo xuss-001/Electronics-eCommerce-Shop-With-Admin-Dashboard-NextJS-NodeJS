@@ -8,8 +8,12 @@ const {
     updateUser,
     deleteUser,
     getAllUsers, 
-    getUserByEmail
+    getUserByEmail,
+    registerUser
   } = require('../controllers/users');
+
+  // Public registration endpoint (with stricter rate limiting applied in app.js)
+  router.post('/register', registerUser);
 
   router.route('/')
   .get(getAllUsers)

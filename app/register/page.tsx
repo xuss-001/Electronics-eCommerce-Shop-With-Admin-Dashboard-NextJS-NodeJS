@@ -5,14 +5,15 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import apiClient from "@/lib/api";
 
 const RegisterPage = () => {
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
 
   useEffect(() => {
-    // chechking if user has already registered redirect to home page
     if (sessionStatus === "authenticated") {
       router.replace("/");
     }
@@ -23,11 +24,26 @@ const RegisterPage = () => {
     return emailRegex.test(email);
   };
   
-  const handleSubmit = async (e: any) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const email = e.target[2].value;
-    const password = e.target[3].value;
-    const confirmPassword = e.target[4].value;
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get("name") as string;
+    const lastname = formData.get("lastname") as string;
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
+    const confirmPassword = formData.get("confirmpassword") as string;
+
+    if (!name || name.trim().length < 2) {
+      setError("Name must be at least 2 characters");
+      toast.error("Name must be at least 2 characters");
+      return;
+    }
+
+    if (!lastname || lastname.trim().length < 2) {
+      setError("Lastname must be at least 2 characters");
+      toast.error("Lastname must be at least 2 characters");
+      return;
+    }
 
     if (!isValidEmail(email)) {
       setError("Email is invalid");
@@ -47,17 +63,14 @@ const RegisterPage = () => {
       return;
     }
 
+    setIsLoading(true);
+
     try {
-      // sending API request for registering user
-      const res = await fetch("/api/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email,
-          password,
-        }),
+      const res = await apiClient.post("/api/users/register", {
+        name: name.trim(),
+        lastname: lastname.trim(),
+        email: email.trim().toLowerCase(),
+        password,
       });
 
       const data = await res.json();
@@ -67,14 +80,11 @@ const RegisterPage = () => {
         toast.success("Registration successful");
         router.push("/login");
       } else {
-        // Handle different types of errors
         if (data.details && Array.isArray(data.details)) {
-          // Validation errors
           const errorMessage = data.details.map((err: any) => err.message).join(", ");
           setError(errorMessage);
           toast.error(errorMessage);
         } else if (data.error) {
-          // General errors
           setError(data.error);
           toast.error(data.error);
         } else {
@@ -85,7 +95,8 @@ const RegisterPage = () => {
     } catch (error) {
       toast.error("Error, try again");
       setError("Error, try again");
-      console.log(error);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -223,6 +234,7 @@ const RegisterPage = () => {
                   paddingY={1.5}
                   customWidth="full"
                   textSize="sm"
+                  isLoading={isLoading}
                 />
 
                 <p className="text-red-600 text-center text-[16px] my-4">

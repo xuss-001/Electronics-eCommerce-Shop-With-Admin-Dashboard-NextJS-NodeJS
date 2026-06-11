@@ -101,6 +101,7 @@ app.use(cors(corsOptions));
 app.use(fileUpload());
 
 // Apply specific rate limiters to different route groups
+app.use("/api/users/register", registerLimiter); // Stricter rate limiting for registration
 app.use("/api/users", userManagementLimiter);
 app.use("/api/search", searchLimiter);
 app.use("/api/orders", orderLimiter);

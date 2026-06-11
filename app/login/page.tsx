@@ -11,26 +11,26 @@ const LoginPage = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const { data: session, status: sessionStatus } = useSession();
 
   useEffect(() => {
-    // Check if session expired
     const expired = searchParams.get('expired');
     if (expired === 'true') {
       setError("Your session has expired. Please log in again.");
       toast.error("Your session has expired. Please log in again.");
     }
     
-    // if user has already logged in redirect to home page
     if (sessionStatus === "authenticated") {
       router.replace("/");
     }
   }, [sessionStatus, router, searchParams]);
 
-  const handleSubmit = async (e: any) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const email = e.target[0].value;
-    const password = e.target[1].value;
+    const formData = new FormData(e.currentTarget);
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
 
     if (!isValidEmailAddressFormat(email)) {
       setError("Email is invalid");
@@ -44,19 +44,25 @@ const LoginPage = () => {
       return;
     }
 
-    const res = await signIn("credentials", {
-      redirect: false,
-      email,
-      password,
-    });
+    setIsLoading(true);
 
-    if (res?.error) {
-      setError("Invalid email or password");
-      toast.error("Invalid email or password");
-      if (res?.url) router.replace("/");
-    } else {
-      setError("");
-      toast.success("Successful login");
+    try {
+      const res = await signIn("credentials", {
+        redirect: false,
+        email,
+        password,
+      });
+
+      if (res?.error) {
+        setError("Invalid email or password");
+        toast.error("Invalid email or password");
+        if (res?.url) router.replace("/");
+      } else {
+        setError("");
+        toast.success("Successful login");
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -148,6 +154,7 @@ const LoginPage = () => {
                   paddingY={1.5}
                   customWidth="full"
                   textSize="sm"
+                  isLoading={isLoading}
                 />
               </div>
             </form>
