@@ -5,7 +5,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import apiClient from "@/lib/api";
 
 const RegisterPage = () => {
   const [error, setError] = useState("");
@@ -66,11 +65,15 @@ const RegisterPage = () => {
     setIsLoading(true);
 
     try {
-      const res = await apiClient.post("/api/users/register", {
-        name: name.trim(),
-        lastname: lastname.trim(),
-        email: email.trim().toLowerCase(),
-        password,
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
       });
 
       const data = await res.json();
