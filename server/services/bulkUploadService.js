@@ -1,5 +1,29 @@
 const { parse } = require("csv-parse/sync");
 
+const MAX_CONCURRENT = 5;
+
+async function promisePool(tasks, concurrency) {
+  const results = [];
+  const executing = [];
+  let index = 0;
+
+  while (index < tasks.length) {
+    const task = tasks[index++];
+    const p = Promise.resolve().then(() => task());
+    results.push(p);
+
+    if (concurrency <= tasks.length) {
+      const e = p.then(() => executing.splice(executing.indexOf(e), 1));
+      executing.push(e);
+      if (executing.length >= concurrency) {
+        await Promise.race(executing);
+      }
+    }
+  }
+
+  return Promise.all(results);
+}
+
 // Validate a single CSV row according to the Product schema constraints
 function validateRow(row) {
   const errs = [];
@@ -73,10 +97,7 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
     categoryMap.set(cat.name.toLowerCase(), cat.id);
   });
 
-  let success = 0;
-  let failed = 0;
-
-  const productPromises = validRows.map(async (row) => {
+  const tasks = validRows.map((row) => async () => {
     const resolvedCategoryId =
       categoryMap.get(row.categoryId) ||
       categoryMap.get(row.categoryId.toLowerCase());
@@ -152,35 +173,31 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
     }
   });
 
-  const errorItemPromises = errorRows.map((err) =>
-    tx.bulk_upload_item.create({
-      data: {
-        batchId,
-        title: "",
-        slug: "",
-        price: 0,
-        manufacturer: null,
-        description: null,
-        mainImage: null,
-        categoryId: "",
-        inStock: 0,
-        status: "ERROR",
-        error: `Row ${err.index}: ${err.error}`,
-      },
-    })
-  );
+  if (errorRows.length > 0) {
+    const errorItems = errorRows.map((err) => ({
+      batchId,
+      title: "",
+      slug: "",
+      price: 0,
+      manufacturer: null,
+      description: null,
+      mainImage: null,
+      categoryId: "",
+      inStock: 0,
+      status: "ERROR",
+      error: `Row ${err.index}: ${err.error}`,
+    }));
+    await tx.bulk_upload_item.createMany({ data: errorItems });
+  }
 
-  const [productResults] = await Promise.all([
-    Promise.all(productPromises),
-    Promise.all(errorItemPromises),
-  ]);
+  const productResults = await promisePool(tasks, MAX_CONCURRENT);
 
+  let success = 0;
+  let failed = errorRows.length;
   for (const result of productResults) {
     if (result.success) success++;
     else failed++;
   }
-
-  failed += errorRows.length;
 
   return { successCount: success, errorCount: failed };
 }
@@ -236,9 +253,8 @@ async function applyItemUpdates(tx, batchId, updates) {
     select: { id: true, productId: true },
   });
   const byId = new Map(items.map((i) => [i.id, i]));
-  const result = [];
 
-  const updatePromises = updates.map(async (upd) => {
+  const tasks = updates.map((upd) => async () => {
     const current = byId.get(upd.itemId);
     if (!current) return null;
 
@@ -264,7 +280,7 @@ async function applyItemUpdates(tx, batchId, updates) {
     return updatedItem;
   });
 
-  const results = await Promise.all(updatePromises);
+  const results = await promisePool(tasks, MAX_CONCURRENT);
   return results.filter(Boolean);
 }
 

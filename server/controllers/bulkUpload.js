@@ -109,16 +109,16 @@ const listBatches = asyncHandler(async (req, res) => {
       .map((item) => item.error);
 
     return {
-      id: batch.id,
-      fileName: batch.fileName || `batch-${batch.id.substring(0, 8)}.csv`,
-      totalRecords: items.length,
-      successfulRecords,
-      failedRecords,
-      status: batch.status,
-      uploadedBy: "Admin",
-      uploadedAt: batch.createdAt,
-      errors: errors.length > 0 ? errors : undefined,
-    };
+        id: batch.id,
+        fileName: batch.fileName || `batch-${batch.id}.csv`,
+        totalRecords: items.length,
+        successfulRecords,
+        failedRecords,
+        status: batch.status,
+        uploadedBy: "Admin",
+        uploadedAt: batch.createdAt,
+        errors: errors.length > 0 ? errors : undefined,
+      };
   });
 
   return res.json({ batches: batchesWithDetails });

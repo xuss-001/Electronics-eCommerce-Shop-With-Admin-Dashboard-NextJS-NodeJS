@@ -96,7 +96,7 @@ const BulkUploadPage = () => {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await apiClient.postFormData("/api/bulk-upload", formData);
+      const response = await apiClient.post("/api/bulk-upload", formData);
 
       const data = await response.json();
 

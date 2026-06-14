@@ -29,13 +29,6 @@ export const apiClient = {
       body: data instanceof FormData ? data : data ? JSON.stringify(data) : undefined,
     }),
 
-  postFormData: (endpoint: string, formData: FormData, options?: RequestInit) =>
-    apiClient.request(endpoint, {
-      ...options,
-      method: 'POST',
-      body: formData,
-    }),
-
   put: (endpoint: string, data?: any, options?: RequestInit) =>
     apiClient.request(endpoint, {
       ...options,
