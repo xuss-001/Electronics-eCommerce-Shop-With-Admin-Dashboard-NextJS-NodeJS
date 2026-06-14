@@ -3,23 +3,37 @@
 // Name of the component: Pagination.tsx
 // Developer: Aleksandar Kuzmanovic
 // Version: 1.0
-// Component call: <Pagination />
-// Input parameters: no input parameters
+// Component call: <Pagination pageKey="shop" />
+// Input parameters: pageKey: string - unique key to isolate pagination per page
 // Output: Component with the current page and buttons for incrementing and decrementing page
 // *********************
 
 "use client";
 import { usePaginationStore } from "@/app/_zustand/paginationStore";
-import React from "react";
+import React, { useEffect } from "react";
+import { usePathname } from "next/navigation";
 
-const Pagination = () => {
-  // getting from Zustand store current page and methods for incrementing and decrementing current page
-  const { page, incrementPage, decrementPage } = usePaginationStore();
+interface PaginationProps {
+  pageKey?: string;
+}
+
+const Pagination = ({ pageKey }: PaginationProps) => {
+  const pathname = usePathname();
+  const resolvedKey = pageKey ?? pathname;
+  const { getPage, incrementPage, decrementPage, resetPage } = usePaginationStore();
+  const page = getPage(resolvedKey);
+
+  useEffect(() => {
+    return () => {
+      resetPage(resolvedKey);
+    };
+  }, [resolvedKey, resetPage]);
+
   return (
     <div className="join flex justify-center py-16">
       <button
         className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500"
-        onClick={() => decrementPage()}
+        onClick={() => decrementPage(resolvedKey)}
       >
         «
       </button>
@@ -28,7 +42,7 @@ const Pagination = () => {
       </button>
       <button
         className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500"
-        onClick={() => incrementPage()}
+        onClick={() => incrementPage(resolvedKey)}
       >
         »
       </button>

@@ -37,7 +37,7 @@ const NotificationsPage = () => {
     deleteNotificationById
   } = useNotifications();
 
-  const { toggleSelection, selectAll, clearSelection } = useNotificationStore();
+  const { toggleSelection, selectAll, clearSelection, resetFilters } = useNotificationStore();
 
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
   const [selectedType, setSelectedType] = useState<string>(filters.type || 'all');
@@ -207,10 +207,8 @@ const NotificationsPage = () => {
                 setSearchTerm('');
                 setSelectedType('all');
                 setSelectedStatus('all');
-                updateFilters({ 
-                  type: undefined, 
-                  isRead: undefined, 
-                  search: undefined, 
+                resetFilters();
+                fetchNotifications({
                   page: 1,
                   limit: 10,
                   sortBy: 'createdAt',

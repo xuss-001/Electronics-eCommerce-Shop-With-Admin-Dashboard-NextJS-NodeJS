@@ -24,22 +24,35 @@ interface InputCategory {
 
 const Filters = () => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { replace } = useRouter();
+  const pageKey = pathname;
 
-  // getting current page number from Zustand store
-  const { page } = usePaginationStore();
+  const { getPage, setPage } = usePaginationStore();
+  const { getSortBy, changeSortBy } = useSortStore();
+  const sortBy = getSortBy(pageKey);
 
-  const [inputCategory, setInputCategory] = useState<InputCategory>({
-    inStock: { text: "instock", isChecked: true },
-    outOfStock: { text: "outofstock", isChecked: true },
-    priceFilter: { text: "price", value: 3000 },
-    ratingFilter: { text: "rating", value: 0 },
-  });
-  const { sortBy } = useSortStore();
+  const [inputCategory, setInputCategory] = useState<InputCategory>(() => ({
+    inStock: { text: "instock", isChecked: searchParams?.get("inStock") !== "false" },
+    outOfStock: { text: "outofstock", isChecked: searchParams?.get("outOfStock") !== "false" },
+    priceFilter: { text: "price", value: Number(searchParams?.get("price")) || 3000 },
+    ratingFilter: { text: "rating", value: Number(searchParams?.get("rating")) || 0 },
+  }));
+
+  useEffect(() => {
+    const urlPage = Number(searchParams?.get("page")) || 1;
+    setPage(pageKey, urlPage);
+
+    const urlSort = searchParams?.get("sort");
+    if (urlSort && urlSort !== sortBy) {
+      changeSortBy(pageKey, urlSort);
+    }
+  }, []);
+
+  const page = getPage(pageKey);
 
   useEffect(() => {
     const params = new URLSearchParams();
-    // setting URL params and after that putting them all in URL
     params.set("outOfStock", inputCategory.outOfStock.isChecked.toString());
     params.set("inStock", inputCategory.inStock.isChecked.toString());
     params.set("rating", inputCategory.ratingFilter.value.toString());
@@ -47,7 +60,7 @@ const Filters = () => {
     params.set("sort", sortBy);
     params.set("page", page.toString());
     replace(`${pathname}?${params}`);
-  }, [inputCategory, sortBy, page]);
+  }, [inputCategory, sortBy, page, pathname, replace]);
 
   return (
     <div>
