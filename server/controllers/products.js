@@ -398,24 +398,52 @@ const searchProducts = asyncHandler(async (request, response) => {
     throw new AppError("Query parameter is required", 400);
   }
 
-  const products = await prisma.product.findMany({
-    where: {
-      OR: [
-        {
-          title: {
-            contains: query,
+  const page = Number(request.query.page);
+  const validatedPage = (page && page > 0) ? page : 1;
+  const pageSize = 12;
+
+  const whereClause = {
+    OR: [
+      {
+        title: {
+          contains: query,
+        },
+      },
+      {
+        description: {
+          contains: query,
+        },
+      },
+    ],
+  };
+
+  const [products, totalCount] = await Promise.all([
+    prisma.product.findMany({
+      where: whereClause,
+      skip: (validatedPage - 1) * pageSize,
+      take: pageSize,
+      include: {
+        category: {
+          select: {
+            name: true,
           },
         },
-        {
-          description: {
-            contains: query,
-          },
-        },
-      ],
+      },
+    }),
+    prisma.product.count({ where: whereClause }),
+  ]);
+
+  const totalPages = Math.ceil(totalCount / pageSize);
+
+  return response.json({
+    products,
+    pagination: {
+      currentPage: validatedPage,
+      pageSize,
+      totalCount,
+      totalPages,
     },
   });
-
-  return response.json(products);
 });
 
 const getProductById = asyncHandler(async (request, response) => {
