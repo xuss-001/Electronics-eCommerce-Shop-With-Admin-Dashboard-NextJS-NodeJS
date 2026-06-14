@@ -21,6 +21,8 @@ import {
   FaTimesCircle,
 } from "react-icons/fa";
 
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+
 interface UploadResult {
   success: boolean;
   message: string;
@@ -31,6 +33,17 @@ interface UploadResult {
     errors?: string[];
   };
 }
+
+const validateCsvFile = (f: File): string | null => {
+  if (f.type !== "text/csv" && !f.name.endsWith(".csv")) {
+    return "Please upload a CSV file";
+  }
+  if (f.size > MAX_FILE_SIZE_BYTES) {
+    const mb = (f.size / 1024 / 1024).toFixed(2);
+    return `File too large (${mb} MB). Maximum allowed size is 5 MB`;
+  }
+  return null;
+};
 
 const BulkUploadPage = () => {
   const [file, setFile] = useState<File | null>(null);
@@ -56,36 +69,41 @@ const BulkUploadPage = () => {
 
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const droppedFile = e.dataTransfer.files[0];
-      if (
-        droppedFile.type === "text/csv" ||
-        droppedFile.name.endsWith(".csv")
-      ) {
-        setFile(droppedFile);
-        setUploadResult(null);
-      } else {
-        toast.error("Please upload a CSV file");
+      const error = validateCsvFile(droppedFile);
+      if (error) {
+        toast.error(error);
+        return;
       }
+      setFile(droppedFile);
+      setUploadResult(null);
     }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const selectedFile = e.target.files[0];
-      if (
-        selectedFile.type === "text/csv" ||
-        selectedFile.name.endsWith(".csv")
-      ) {
-        setFile(selectedFile);
-        setUploadResult(null);
-      } else {
-        toast.error("Please upload a CSV file");
+      const error = validateCsvFile(selectedFile);
+      if (error) {
+        toast.error(error);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
+        return;
       }
+      setFile(selectedFile);
+      setUploadResult(null);
     }
   };
 
   const handleUpload = async () => {
     if (!file) {
       toast.error("Please select a CSV file first");
+      return;
+    }
+
+    const error = validateCsvFile(file);
+    if (error) {
+      toast.error(error);
       return;
     }
 

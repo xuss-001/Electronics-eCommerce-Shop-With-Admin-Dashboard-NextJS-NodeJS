@@ -1,6 +1,7 @@
 const { parse } = require("csv-parse/sync");
 
-const MAX_CONCURRENT = 5;
+const MAX_CONCURRENT = parseInt(process.env.BULK_UPLOAD_MAX_CONCURRENT, 10) || 5;
+const CREATE_MANY_BATCH_SIZE = parseInt(process.env.BULK_UPLOAD_BATCH_SIZE, 10) || 500;
 
 async function promisePool(tasks, concurrency) {
   const results = [];
@@ -22,6 +23,13 @@ async function promisePool(tasks, concurrency) {
   }
 
   return Promise.all(results);
+}
+
+async function createManyInBatches(tx, model, data, batchSize) {
+  for (let i = 0; i < data.length; i += batchSize) {
+    const chunk = data.slice(i, i + batchSize);
+    await tx[model].createMany({ data: chunk });
+  }
 }
 
 // Validate a single CSV row according to the Product schema constraints
@@ -187,7 +195,7 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
       status: "ERROR",
       error: `Row ${err.index}: ${err.error}`,
     }));
-    await tx.bulk_upload_item.createMany({ data: errorItems });
+    await createManyInBatches(tx, "bulk_upload_item", errorItems, CREATE_MANY_BATCH_SIZE);
   }
 
   const productResults = await promisePool(tasks, MAX_CONCURRENT);

@@ -10,11 +10,21 @@ const {
   applyItemUpdates,
 } = require("../services/bulkUploadService");
 
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+
 // POST /api/bulk-upload
 const uploadCsvAndCreateBatch = asyncHandler(async (req, res) => {
   const csvFile = req.files?.file;
   if (!csvFile) {
     throw new AppError("CSV file is required (field name: 'file')", 400);
+  }
+
+  if (csvFile.size > MAX_FILE_SIZE_BYTES) {
+    const mb = (csvFile.size / 1024 / 1024).toFixed(2);
+    throw new AppError(
+      `File too large (${mb} MB). Maximum allowed size is 5 MB`,
+      413
+    );
   }
 
   const rows = await parseCsvBufferToRows(csvFile.data);
