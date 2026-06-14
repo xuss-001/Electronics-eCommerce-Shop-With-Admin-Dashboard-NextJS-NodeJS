@@ -57,7 +57,6 @@ function computeBatchStatus(successCount, errorCount) {
 async function createBatchWithItems(tx, batchId, validRows, errorRows) {
   const uniqueCategoryIds = [...new Set(validRows.map((r) => r.categoryId))];
 
-  // Fetch categories by both ID and name (case-insensitive)
   const categories = await tx.category.findMany({
     where: {
       OR: [
@@ -68,18 +67,16 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
     select: { id: true, name: true },
   });
 
-  // Create a map for both ID and name lookup
   const categoryMap = new Map();
   categories.forEach((cat) => {
-    categoryMap.set(cat.id, cat.id); // UUID -> UUID
-    categoryMap.set(cat.name.toLowerCase(), cat.id); // name -> UUID
+    categoryMap.set(cat.id, cat.id);
+    categoryMap.set(cat.name.toLowerCase(), cat.id);
   });
 
   let success = 0;
   let failed = 0;
 
-  for (const row of validRows) {
-    // Try to resolve categoryId (could be UUID or category name)
+  const productPromises = validRows.map(async (row) => {
     const resolvedCategoryId =
       categoryMap.get(row.categoryId) ||
       categoryMap.get(row.categoryId.toLowerCase());
@@ -100,8 +97,7 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
           error: `Category not found: ${row.categoryId}`,
         },
       });
-      failed++;
-      continue;
+      return { success: false };
     }
 
     try {
@@ -114,7 +110,7 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
           description: row.description ?? "",
           manufacturer: row.manufacturer ?? "",
           mainImage: row.mainImage ?? "",
-          categoryId: resolvedCategoryId, // Use resolved category ID
+          categoryId: resolvedCategoryId,
           inStock: row.inStock,
         },
       });
@@ -129,13 +125,13 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
           manufacturer: row.manufacturer,
           description: row.description,
           mainImage: row.mainImage,
-          categoryId: resolvedCategoryId, // Use resolved category ID
+          categoryId: resolvedCategoryId,
           inStock: row.inStock,
           status: "CREATED",
           error: null,
         },
       });
-      success++;
+      return { success: true };
     } catch (e) {
       await tx.bulk_upload_item.create({
         data: {
@@ -152,12 +148,12 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
           error: e?.message || "Create failed",
         },
       });
-      failed++;
+      return { success: false };
     }
-  }
+  });
 
-  for (const err of errorRows) {
-    await tx.bulk_upload_item.create({
+  const errorItemPromises = errorRows.map((err) =>
+    tx.bulk_upload_item.create({
       data: {
         batchId,
         title: "",
@@ -171,9 +167,20 @@ async function createBatchWithItems(tx, batchId, validRows, errorRows) {
         status: "ERROR",
         error: `Row ${err.index}: ${err.error}`,
       },
-    });
-    failed++;
+    })
+  );
+
+  const [productResults] = await Promise.all([
+    Promise.all(productPromises),
+    Promise.all(errorItemPromises),
+  ]);
+
+  for (const result of productResults) {
+    if (result.success) success++;
+    else failed++;
   }
+
+  failed += errorRows.length;
 
   return { successCount: success, errorCount: failed };
 }
@@ -223,7 +230,6 @@ async function canDeleteProductsForBatch(prisma, batchId) {
 }
 
 async function applyItemUpdates(tx, batchId, updates) {
-  // updates: [{ itemId, price, inStock }]
   const ids = updates.map((u) => u.itemId);
   const items = await tx.bulk_upload_item.findMany({
     where: { id: { in: ids }, batchId },
@@ -232,12 +238,17 @@ async function applyItemUpdates(tx, batchId, updates) {
   const byId = new Map(items.map((i) => [i.id, i]));
   const result = [];
 
-  for (const upd of updates) {
+  const updatePromises = updates.map(async (upd) => {
     const current = byId.get(upd.itemId);
-    if (!current) continue;
+    if (!current) return null;
 
-    const price = Math.round(Number(upd.price));
-    const inStock = Number(upd.inStock) === 1 ? 1 : 0;
+    const rawPrice = Number(upd.price);
+    const price = Number.isFinite(rawPrice) && rawPrice >= 0
+      ? Math.round(rawPrice * 100) / 100
+      : 0;
+
+    const rawInStock = Number(upd.inStock);
+    const inStock = Number.isFinite(rawInStock) && rawInStock >= 0 ? Math.floor(rawInStock) : 0;
 
     if (current.productId) {
       await tx.product.update({
@@ -250,9 +261,11 @@ async function applyItemUpdates(tx, batchId, updates) {
       where: { id: upd.itemId },
       data: { price, inStock, status: "UPDATED", error: null },
     });
-    result.push(updatedItem);
-  }
-  return result;
+    return updatedItem;
+  });
+
+  const results = await Promise.all(updatePromises);
+  return results.filter(Boolean);
 }
 
 module.exports = {
