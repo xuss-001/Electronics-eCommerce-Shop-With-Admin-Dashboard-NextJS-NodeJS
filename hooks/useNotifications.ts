@@ -21,13 +21,15 @@ export const useNotifications = () => {
     filters,
     selectedIds,
     setNotifications,
+    appendNotifications,
     setLoading,
     setError,
     setFilters,
     markAsRead,
     deleteNotification,
     clearSelection,
-    setUnreadCount
+    setUnreadCount,
+    clearAll
   } = useNotificationStore();
 
   // Get current user ID
@@ -172,6 +174,32 @@ export const useNotifications = () => {
     }
   }, [page, totalPages, updateFilters]);
 
+  // Fetch and append more notifications (infinite scroll style)
+  const appendMoreNotifications = useCallback(async (customFilters?: NotificationFilters) => {
+    const userId = await getCurrentUserId();
+    if (!userId) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const filtersToUse = customFilters || filters;
+      const response = await notificationApi.getUserNotifications(userId, filtersToUse);
+      appendNotifications(response);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch notifications';
+      setError(errorMessage);
+      toast.error(errorMessage);
+    }
+  }, [filters, getCurrentUserId, appendNotifications, setLoading, setError]);
+
+  // Clear all data when session changes (user logs out or switches account)
+  useEffect(() => {
+    if (!session) {
+      clearAll();
+    }
+  }, [session, clearAll]);
+
   return {
     // Data
     notifications,
@@ -187,6 +215,7 @@ export const useNotifications = () => {
     
     // Actions
     fetchNotifications,
+    appendMoreNotifications,
     fetchUnreadCount,
     markNotificationAsRead,
     markSelectedAsRead,
@@ -197,7 +226,8 @@ export const useNotifications = () => {
     
     // Store actions (direct access)
     setFilters,
-    clearSelection
+    clearSelection,
+    clearAll
   };
 };
 

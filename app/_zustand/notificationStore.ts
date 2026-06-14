@@ -25,6 +25,8 @@ interface NotificationState {
   setError: (error: string | null) => void;
   setUnreadCount: (count: number) => void;
   clearNotifications: () => void;
+  appendNotifications: (response: NotificationResponse) => void;
+  clearAll: () => void;
 }
 
 export const useNotificationStore = create<NotificationState>((set) => ({
@@ -127,6 +129,35 @@ export const useNotificationStore = create<NotificationState>((set) => ({
       total: 0,
       page: 1,
       totalPages: 0,
+      selectedIds: []
+    }),
+
+  appendNotifications: (response: NotificationResponse) =>
+    set((state) => ({
+      notifications: [...state.notifications, ...response.notifications],
+      unreadCount: response.unreadCount,
+      total: response.total,
+      page: response.page,
+      totalPages: response.totalPages,
+      loading: false,
+      error: null
+    })),
+
+  clearAll: () =>
+    set({
+      notifications: [],
+      unreadCount: 0,
+      total: 0,
+      page: 1,
+      totalPages: 0,
+      loading: false,
+      error: null,
+      filters: {
+        page: 1,
+        limit: 10,
+        sortBy: 'createdAt',
+        sortOrder: 'desc'
+      },
       selectedIds: []
     })
 }));

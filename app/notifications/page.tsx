@@ -75,22 +75,39 @@ const NotificationsPage = () => {
     selectedIds,
     filters,
     fetchNotifications,
+    appendMoreNotifications,
     markSelectedAsRead,
     deleteSelectedNotifications,
     markNotificationAsRead,
-    deleteNotificationById
+    deleteNotificationById,
+    clearAll
   } = useNotifications();
 
   const { toggleSelection, selectAll, clearSelection, setFilters } = useNotificationStore();
 
   const urlFilters = buildFiltersFromUrl(searchParams);
   const lastFetchedRef = useRef<string>('');
+  const prevSessionEmailRef = useRef<string | undefined>(session?.user?.email);
 
   const [searchTerm, setSearchTerm] = useState(urlFilters.search || '');
   const [selectedType, setSelectedType] = useState<string>(urlFilters.type || 'all');
   const [selectedStatus, setSelectedStatus] = useState<string>(
     urlFilters.isRead === undefined ? 'all' : urlFilters.isRead ? 'read' : 'unread'
   );
+
+  useEffect(() => {
+    const currentEmail = session?.user?.email;
+    const prevEmail = prevSessionEmailRef.current;
+
+    if (prevEmail !== undefined && currentEmail !== prevEmail) {
+      clearAll();
+      lastFetchedRef.current = '';
+      const defaultQuery = buildUrlFromFilters(DEFAULT_FILTERS);
+      router.replace(`${pathname}?${defaultQuery}`);
+    }
+
+    prevSessionEmailRef.current = currentEmail;
+  }, [session, clearAll, pathname, router]);
 
   useEffect(() => {
     setFilters(urlFilters);
@@ -178,10 +195,11 @@ const NotificationsPage = () => {
     navigateWithFilters(DEFAULT_FILTERS);
   };
 
-  const handleLoadMore = () => {
+  const handleLoadMore = async () => {
     if (page < totalPages) {
       const newFilters = { ...filters, page: page + 1 };
-      navigateWithFilters(newFilters);
+      lastFetchedRef.current = buildUrlFromFilters(newFilters);
+      await appendMoreNotifications(newFilters);
     }
   };
 

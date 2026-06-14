@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { createLruHelpers } from "./lruHelpers";
 
 const MAX_SORT_ENTRIES = 20;
+const lru = createLruHelpers<string>(MAX_SORT_ENTRIES);
 
 export type State = {
   sortBy: Record<string, string>;
@@ -14,52 +16,41 @@ export type Actions = {
   resetAllSortBy: () => void;
 };
 
-const touchAndEvict = (
-  sortBy: Record<string, string>,
-  sortOrder: string[],
-  pageKey: string
-): { sortBy: Record<string, string>; sortOrder: string[] } => {
-  const newOrder = sortOrder.filter((k) => k !== pageKey);
-  newOrder.push(pageKey);
-
-  let evictedSortBy = { ...sortBy };
-  let evictedOrder = [...newOrder];
-
-  while (evictedOrder.length > MAX_SORT_ENTRIES) {
-    const oldestKey = evictedOrder.shift();
-    if (oldestKey && oldestKey in evictedSortBy) {
-      delete evictedSortBy[oldestKey];
-    }
-  }
-
-  return { sortBy: evictedSortBy, sortOrder: evictedOrder };
-};
-
 export const useSortStore = create<State & Actions>((set, get) => ({
   sortBy: {},
   sortOrder: [],
 
   getSortBy: (pageKey: string) => {
-    return get().sortBy[pageKey] ?? "defaultSort";
+    return lru.getValue(
+      { data: get().sortBy, order: get().sortOrder },
+      pageKey,
+      "defaultSort"
+    );
   },
 
   changeSortBy: (pageKey: string, mode: string) => {
     set((state) => {
-      const newSortBy = { ...state.sortBy, [pageKey]: mode };
-      return touchAndEvict(newSortBy, state.sortOrder, pageKey);
+      const { data, order } = lru.setValue(
+        { data: state.sortBy, order: state.sortOrder },
+        pageKey,
+        mode
+      );
+      return { sortBy: data, sortOrder: order };
     });
   },
 
   resetSortBy: (pageKey: string) => {
     set((state) => {
-      const newSortBy = { ...state.sortBy };
-      delete newSortBy[pageKey];
-      const newOrder = state.sortOrder.filter((k) => k !== pageKey);
-      return { sortBy: newSortBy, sortOrder: newOrder };
+      const { data, order } = lru.resetKey(
+        { data: state.sortBy, order: state.sortOrder },
+        pageKey
+      );
+      return { sortBy: data, sortOrder: order };
     });
   },
 
   resetAllSortBy: () => {
-    set({ sortBy: {}, sortOrder: [] });
+    const { data, order } = lru.resetAll();
+    set({ sortBy: data, sortOrder: order });
   },
 }));
