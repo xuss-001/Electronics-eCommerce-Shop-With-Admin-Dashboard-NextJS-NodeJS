@@ -37,7 +37,7 @@ const NotificationsPage = () => {
     deleteNotificationById
   } = useNotifications();
 
-  const { toggleSelection, selectAll, clearSelection, resetFilters } = useNotificationStore();
+  const { toggleSelection, selectAll, clearSelection, resetFilters, hasHydrated: filtersHydrated } = useNotificationStore();
 
   const [searchTerm, setSearchTerm] = useState(filters.search || '');
   const [selectedType, setSelectedType] = useState<string>(filters.type || 'all');
@@ -149,7 +149,9 @@ const NotificationsPage = () => {
         </div>
 
         {/* Filters and Search */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+        <div className={`bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6 transition-opacity duration-200 ${
+          filtersHydrated ? "opacity-100" : "opacity-50"
+        }`}>
           {/* Search Bar */}
           <form onSubmit={handleSearch} className="mb-4">
             <div className="relative">

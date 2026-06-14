@@ -13,6 +13,7 @@ export type State = {
   products: ProductInCart[];
   allQuantity: number;
   total: number;
+  hasHydrated: boolean;
 };
 
 export type Actions = {
@@ -21,6 +22,7 @@ export type Actions = {
   updateCartAmount: (id: string, quantity: number) => void;
   calculateTotals: () => void;
   clearCart: () => void;
+  setHasHydrated: (hydrated: boolean) => void;
 };
 
 export const useProductStore = create<State & Actions>()(
@@ -29,6 +31,8 @@ export const useProductStore = create<State & Actions>()(
       products: [],
       allQuantity: 0,
       total: 0,
+      hasHydrated: false,
+      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
       addToCart: (newProduct) => {
         set((state) => {
           const cartItem = state.products.find(
@@ -102,6 +106,10 @@ export const useProductStore = create<State & Actions>()(
     {
       name: "products-storage",
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ products: state.products, allQuantity: state.allQuantity, total: state.total }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );

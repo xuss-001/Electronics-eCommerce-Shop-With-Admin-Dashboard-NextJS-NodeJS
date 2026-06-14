@@ -28,7 +28,7 @@ import apiClient from "@/lib/api";
 const Header = () => {
   const { data: session, status } = useSession();
   const pathname = usePathname();
-  const { wishlist, setWishlist, wishQuantity } = useWishlistStore();
+  const { wishlist, setWishlist } = useWishlistStore();
 
   const handleLogout = () => {
     setTimeout(() => signOut(), 1000);
@@ -86,7 +86,7 @@ const Header = () => {
           <SearchInput />
           <div className="flex gap-x-10 items-center">
             <NotificationBell />
-            <HeartElement wishQuantity={wishQuantity} />
+            <HeartElement />
             <CartElement />
           </div>
         </div>

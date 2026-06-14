@@ -12,6 +12,7 @@ interface NotificationState {
   error: string | null;
   filters: NotificationFilters;
   selectedIds: string[];
+  hasHydrated: boolean;
   
   // Actions
   setNotifications: (response: NotificationResponse) => void;
@@ -28,6 +29,7 @@ interface NotificationState {
   setUnreadCount: (count: number) => void;
   clearNotifications: () => void;
   resetFilters: () => void;
+  setHasHydrated: (hydrated: boolean) => void;
 }
 
 export const useNotificationStore = create<NotificationState>()(
@@ -47,6 +49,8 @@ export const useNotificationStore = create<NotificationState>()(
         sortOrder: 'desc'
       },
       selectedIds: [],
+      hasHydrated: false,
+      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
 
       setNotifications: (response: NotificationResponse) => 
         set({
@@ -150,6 +154,9 @@ export const useNotificationStore = create<NotificationState>()(
       name: 'notification-filters-storage',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ filters: state.filters }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );

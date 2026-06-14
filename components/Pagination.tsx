@@ -11,7 +11,7 @@
 "use client";
 import { usePaginationStore } from "@/app/_zustand/paginationStore";
 import React, { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 interface PaginationProps {
   pageKey?: string;
@@ -19,15 +19,19 @@ interface PaginationProps {
 
 const Pagination = ({ pageKey }: PaginationProps) => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const resolvedKey = pageKey ?? pathname;
-  const { getPage, incrementPage, decrementPage, resetPage } = usePaginationStore();
-  const page = getPage(resolvedKey);
+  const { getPage, setPage, incrementPage, decrementPage } = usePaginationStore();
 
   useEffect(() => {
-    return () => {
-      resetPage(resolvedKey);
-    };
-  }, [resolvedKey, resetPage]);
+    const urlPage = Number(searchParams?.get("page")) || 1;
+    const storePage = getPage(resolvedKey);
+    if (urlPage !== storePage) {
+      setPage(resolvedKey, urlPage);
+    }
+  }, [resolvedKey, searchParams, getPage, setPage]);
+
+  const page = getPage(resolvedKey);
 
   return (
     <div className="join flex justify-center py-16">

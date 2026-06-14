@@ -3,8 +3,8 @@
 // Name of the component: HeartElement.tsx
 // Developer: Aleksandar Kuzmanovic
 // Version: 1.0
-// Component call: <HeartElement />
-// Input parameters: no input parameters
+// Component call: <HeartElement wishQuantity={number} />
+// Input parameters: wishQuantity: number
 // Output: wishlist icon with quantity
 // *********************
 
@@ -14,13 +14,19 @@ import Link from "next/link";
 import React from "react";
 import { FaHeart } from "react-icons/fa6";
 
-const HeartElement = ({wishQuantity}: {wishQuantity: number}) => {
+const HeartElement = () => {
+  const { wishQuantity, hasHydrated } = useWishlistStore();
+
   return (
     <div className="relative">
       <Link href="/wishlist">
         <FaHeart className="text-2xl text-black" />
-        <span className="block w-6 h-6 font-bold bg-blue-600 text-white rounded-full flex justify-center items-center absolute top-[-17px] right-[-22px]">
-          { wishQuantity }
+        <span
+          className={`block w-6 h-6 font-bold bg-blue-600 text-white rounded-full flex justify-center items-center absolute top-[-17px] right-[-22px] transition-opacity duration-200 ${
+            hasHydrated ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          {wishQuantity}
         </span>
       </Link>
     </div>

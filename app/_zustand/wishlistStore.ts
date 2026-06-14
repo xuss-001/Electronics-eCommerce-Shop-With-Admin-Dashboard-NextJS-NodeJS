@@ -4,6 +4,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 export type State = {
   wishlist: ProductInWishlist[];
   wishQuantity: number;
+  hasHydrated: boolean;
 };
 
 export type Actions = {
@@ -11,6 +12,7 @@ export type Actions = {
   removeFromWishlist: (id: string) => void;
   setWishlist: (wishlist: ProductInWishlist[]) => void;
   clearWishlist: () => void;
+  setHasHydrated: (hydrated: boolean) => void;
 };
 
 export const useWishlistStore = create<State & Actions>()(
@@ -18,6 +20,8 @@ export const useWishlistStore = create<State & Actions>()(
     (set) => ({
       wishlist: [],
       wishQuantity: 0,
+      hasHydrated: false,
+      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
       addToWishlist: (product) => {
         set((state) => {
           const productInWishlist = state.wishlist.find(
@@ -56,6 +60,10 @@ export const useWishlistStore = create<State & Actions>()(
     {
       name: "wishlist-storage",
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ wishlist: state.wishlist, wishQuantity: state.wishQuantity }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );
