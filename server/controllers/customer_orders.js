@@ -6,10 +6,11 @@ function isAdmin(user) {
   return user?.role === "admin";
 }
 
-function canAccessOrder(requestUser, order) {
-  if (!requestUser) return true;
+function canAccessOrder(requestUser, order, guestEmail) {
   if (isAdmin(requestUser)) return true;
-  return order.email === requestUser.email;
+  if (requestUser) return order.email === requestUser.email;
+  if (!guestEmail) return false;
+  return order.email.toLowerCase() === String(guestEmail).toLowerCase();
 }
 
 async function createCustomerOrder(request, response) {
@@ -341,6 +342,7 @@ async function deleteCustomerOrder(request, response) {
 async function getCustomerOrder(request, response) {
   try {
     const { id } = request.params;
+    const { email } = request.query;
     
     if (!id || typeof id !== 'string') {
       return response.status(400).json({
@@ -362,10 +364,10 @@ async function getCustomerOrder(request, response) {
       });
     }
     
-    if (!canAccessOrder(request.user, order)) {
-      return response.status(403).json({
-        error: "Access denied",
-        details: "You do not have permission to view this order"
+    if (!canAccessOrder(request.user, order, email)) {
+      return response.status(404).json({
+        error: "Order not found",
+        details: "The specified order does not exist"
       });
     }
     

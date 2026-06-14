@@ -4,6 +4,7 @@ import { isValidEmailAddressFormat } from "@/lib/utils";
 import React, { useState } from "react";
 import toast from "react-hot-toast";
 import { sanitizeFormData } from "@/lib/form-sanitize";
+import apiClient from "@/lib/api";
 
 const DashboardCreateNewUser = () => {
   const [userInput, setUserInput] = useState<{
@@ -22,7 +23,6 @@ const DashboardCreateNewUser = () => {
       return;
     }
 
-    // Sanitize form data before sending to API
     const sanitizedUserInput = sanitizeFormData(userInput);
 
     if (
@@ -36,31 +36,24 @@ const DashboardCreateNewUser = () => {
       }
 
       if (userInput.password.length > 7) {
-        const requestOptions: any = {
-          method: "post",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(sanitizedUserInput),
-        };
-        ap(`/api/users`, requestOptions)
-          .then((response) => {
-            if(response.status === 201){
-              return response.json();
+        try {
+          const response = await apiClient.post(`/api/users`, sanitizedUserInput);
 
-            }else{
-              
-              throw Error("Error while creating user");
-            }
-          })
-          .then((data) => {
+          if (response.status === 201) {
+            await response.json();
             toast.success("User added successfully");
             setUserInput({
               email: "",
               password: "",
               role: "user",
             });
-          }).catch(error => {
-            toast.error("Error while creating user");
-          });
+          } else {
+            const errorData = await response.json();
+            toast.error(errorData.error || "Error while creating user");
+          }
+        } catch (error) {
+          toast.error("Error while creating user");
+        }
       } else {
         toast.error("Password must be longer than 7 characters");
       }
