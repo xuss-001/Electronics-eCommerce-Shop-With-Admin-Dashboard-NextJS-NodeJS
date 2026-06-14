@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useNotifications } from '@/hooks/useNotifications';
-import { NotificationType } from '@/types/notification';
+import { NotificationType, NotificationFilters } from '@/types/notification';
 import NotificationCard from '@/components/NotificationCard';
 import { useNotificationStore } from '@/app/_zustand/notificationStore';
 import { 
@@ -16,9 +16,41 @@ import {
   FaBell 
 } from 'react-icons/fa';
 
+const DEFAULT_FILTERS: NotificationFilters = {
+  page: 1,
+  limit: 10,
+  sortBy: 'createdAt',
+  sortOrder: 'desc'
+};
+
+const buildFiltersFromUrl = (searchParams: URLSearchParams): NotificationFilters => {
+  const filters: NotificationFilters = { ...DEFAULT_FILTERS };
+
+  const search = searchParams.get('search');
+  if (search) filters.search = search;
+
+  const type = searchParams.get('type') as NotificationType | null;
+  if (type) filters.type = type;
+
+  const isRead = searchParams.get('isRead');
+  if (isRead === 'true') filters.isRead = true;
+  if (isRead === 'false') filters.isRead = false;
+
+  const page = searchParams.get('page');
+  if (page) filters.page = Number(page);
+
+  const limit = searchParams.get('limit');
+  if (limit) filters.limit = Number(limit);
+
+  return filters;
+};
+
 const NotificationsPage = () => {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const {
     notifications,
     total,
@@ -37,15 +69,45 @@ const NotificationsPage = () => {
     deleteNotificationById
   } = useNotifications();
 
-  const { toggleSelection, selectAll, clearSelection, resetFilters, hasHydrated: filtersHydrated } = useNotificationStore();
+  const { toggleSelection, selectAll, clearSelection, setFilters } = useNotificationStore();
 
-  const [searchTerm, setSearchTerm] = useState(filters.search || '');
-  const [selectedType, setSelectedType] = useState<string>(filters.type || 'all');
+  const urlFilters = buildFiltersFromUrl(searchParams);
+
+  const [searchTerm, setSearchTerm] = useState(urlFilters.search || '');
+  const [selectedType, setSelectedType] = useState<string>(urlFilters.type || 'all');
   const [selectedStatus, setSelectedStatus] = useState<string>(
-    filters.isRead === undefined ? 'all' : filters.isRead ? 'read' : 'unread'
+    urlFilters.isRead === undefined ? 'all' : urlFilters.isRead ? 'read' : 'unread'
   );
 
-  // Redirect if not authenticated
+  const syncUrlToStore = useCallback(() => {
+    setFilters(urlFilters);
+  }, [urlFilters, setFilters]);
+
+  useEffect(() => {
+    syncUrlToStore();
+  }, [syncUrlToStore]);
+
+  const updateUrl = useCallback((newFilters: NotificationFilters) => {
+    const params = new URLSearchParams();
+
+    if (newFilters.search) params.set('search', newFilters.search);
+    if (newFilters.type) params.set('type', newFilters.type);
+    if (newFilters.isRead !== undefined) params.set('isRead', String(newFilters.isRead));
+    params.set('page', String(newFilters.page ?? 1));
+    params.set('limit', String(newFilters.limit ?? 10));
+    params.set('sortBy', newFilters.sortBy ?? 'createdAt');
+    params.set('sortOrder', newFilters.sortOrder ?? 'desc');
+
+    router.replace(`${pathname}?${params}`);
+  }, [pathname, router]);
+
+  useEffect(() => {
+    if (status === 'loading') return;
+    if (!session) return;
+
+    fetchNotifications(urlFilters);
+  }, [session, status, fetchNotifications, urlFilters]);
+
   useEffect(() => {
     if (status === 'loading') return;
     if (!session) {
@@ -54,52 +116,39 @@ const NotificationsPage = () => {
     }
   }, [session, status, router]);
 
-  // Sync local state with store filters
-  useEffect(() => {
-    setSearchTerm(filters.search || '');
-    setSelectedType(filters.type || 'all');
-    setSelectedStatus(
-      filters.isRead === undefined ? 'all' : filters.isRead ? 'read' : 'unread'
-    );
-  }, [filters]);
-
-  // Initial fetch
-  useEffect(() => {
-    if (session) {
-      fetchNotifications();
-    }
-  }, [session, fetchNotifications]);
-
-  // Handle search
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    updateFilters({ 
+    const newFilters: NotificationFilters = {
       ...filters,
       search: searchTerm || undefined,
       page: 1
-    });
+    };
+    updateFilters(newFilters);
+    updateUrl(newFilters);
   };
 
-  // Handle filter changes
   const handleTypeFilter = (type: string) => {
     setSelectedType(type);
-    updateFilters({
+    const newFilters: NotificationFilters = {
       ...filters,
       type: type === 'all' ? undefined : type as NotificationType,
       page: 1
-    });
+    };
+    updateFilters(newFilters);
+    updateUrl(newFilters);
   };
 
   const handleStatusFilter = (status: string) => {
     setSelectedStatus(status);
-    updateFilters({
+    const newFilters: NotificationFilters = {
       ...filters,
       isRead: status === 'all' ? undefined : status === 'read',
       page: 1
-    });
+    };
+    updateFilters(newFilters);
+    updateUrl(newFilters);
   };
 
-  // Handle bulk actions
   const handleBulkMarkAsRead = async () => {
     if (selectedIds.length > 0) {
       await markSelectedAsRead();
@@ -120,7 +169,24 @@ const NotificationsPage = () => {
     }
   };
 
-  // Loading state
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    setSelectedType('all');
+    setSelectedStatus('all');
+    setFilters(DEFAULT_FILTERS);
+    updateUrl(DEFAULT_FILTERS);
+    fetchNotifications(DEFAULT_FILTERS);
+  };
+
+  const handleLoadMore = () => {
+    if (page < totalPages) {
+      const newFilters = { ...filters, page: page + 1 };
+      updateFilters(newFilters);
+      updateUrl(newFilters);
+      loadMore();
+    }
+  };
+
   if (status === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -129,7 +195,6 @@ const NotificationsPage = () => {
     );
   }
 
-  // Not authenticated
   if (!session) {
     return null;
   }
@@ -137,7 +202,6 @@ const NotificationsPage = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
         <div className="mb-8">
           <div className="flex items-center space-x-3 mb-2">
             <FaBell className="text-2xl text-blue-600" />
@@ -148,11 +212,7 @@ const NotificationsPage = () => {
           </p>
         </div>
 
-        {/* Filters and Search */}
-        <div className={`bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6 transition-opacity duration-200 ${
-          filtersHydrated ? "opacity-100" : "opacity-50"
-        }`}>
-          {/* Search Bar */}
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
           <form onSubmit={handleSearch} className="mb-4">
             <div className="relative">
               <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -172,14 +232,12 @@ const NotificationsPage = () => {
             </div>
           </form>
 
-          {/* Filters */}
           <div className="flex flex-wrap gap-4 items-center">
             <div className="flex items-center space-x-2">
               <FaFilter className="text-gray-400" />
               <span className="text-sm font-medium text-gray-700">Filters:</span>
             </div>
 
-            {/* Type Filter */}
             <select
               value={selectedType}
               onChange={(e) => handleTypeFilter(e.target.value)}
@@ -192,7 +250,6 @@ const NotificationsPage = () => {
               <option value={NotificationType.SYSTEM_ALERT}>System Alerts</option>
             </select>
 
-            {/* Status Filter */}
             <select
               value={selectedStatus}
               onChange={(e) => handleStatusFilter(e.target.value)}
@@ -203,20 +260,8 @@ const NotificationsPage = () => {
               <option value="read">Read</option>
             </select>
 
-            {/* Clear Filters */}
             <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedType('all');
-                setSelectedStatus('all');
-                resetFilters();
-                fetchNotifications({
-                  page: 1,
-                  limit: 10,
-                  sortBy: 'createdAt',
-                  sortOrder: 'desc'
-                });
-              }}
+              onClick={handleClearFilters}
               className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 underline"
             >
               Clear Filters
@@ -224,7 +269,6 @@ const NotificationsPage = () => {
           </div>
         </div>
 
-        {/* Bulk Actions */}
         {selectedIds.length > 0 && (
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
             <div className="flex items-center justify-between">
@@ -251,7 +295,6 @@ const NotificationsPage = () => {
           </div>
         )}
 
-        {/* Select All Checkbox */}
         {notifications.length > 0 && (
           <div className="mb-4">
             <label className="flex items-center space-x-2 text-sm text-gray-600">
@@ -266,7 +309,6 @@ const NotificationsPage = () => {
           </div>
         )}
 
-        {/* Notifications List */}
         <div className="space-y-4">
           {loading && notifications.length === 0 ? (
             <div className="text-center py-12">
@@ -283,7 +325,7 @@ const NotificationsPage = () => {
               <p className="text-red-600 font-medium mb-2">Error loading notifications</p>
               <p className="text-gray-500 mb-4">{error}</p>
               <button
-                onClick={() => fetchNotifications()}
+                onClick={() => fetchNotifications(filters)}
                 className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               >
                 Try Again
@@ -316,11 +358,10 @@ const NotificationsPage = () => {
                 />
               ))}
 
-              {/* Load More Button */}
               {page < totalPages && (
                 <div className="text-center pt-6">
                   <button
-                    onClick={loadMore}
+                    onClick={handleLoadMore}
                     disabled={loading}
                     className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -339,7 +380,6 @@ const NotificationsPage = () => {
           )}
         </div>
 
-        {/* Stats */}
         {total > 0 && (
           <div className="mt-8 text-center text-sm text-gray-500">
             Showing {notifications.length} of {total} notification{total !== 1 ? 's' : ''}

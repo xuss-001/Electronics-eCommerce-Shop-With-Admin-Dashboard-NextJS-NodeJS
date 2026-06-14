@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
 import { Notification, NotificationFilters, NotificationResponse } from '@/types/notification';
 
 interface NotificationState {
@@ -12,9 +11,7 @@ interface NotificationState {
   error: string | null;
   filters: NotificationFilters;
   selectedIds: string[];
-  hasHydrated: boolean;
-  
-  // Actions
+
   setNotifications: (response: NotificationResponse) => void;
   addNotification: (notification: Notification) => void;
   markAsRead: (id: string) => void;
@@ -28,135 +25,108 @@ interface NotificationState {
   setError: (error: string | null) => void;
   setUnreadCount: (count: number) => void;
   clearNotifications: () => void;
-  resetFilters: () => void;
-  setHasHydrated: (hydrated: boolean) => void;
 }
 
-export const useNotificationStore = create<NotificationState>()(
-  persist(
-    (set, get) => ({
+export const useNotificationStore = create<NotificationState>((set) => ({
+  notifications: [],
+  unreadCount: 0,
+  total: 0,
+  page: 1,
+  totalPages: 0,
+  loading: false,
+  error: null,
+  filters: {
+    page: 1,
+    limit: 10,
+    sortBy: 'createdAt',
+    sortOrder: 'desc'
+  },
+  selectedIds: [],
+
+  setNotifications: (response: NotificationResponse) => 
+    set({
+      notifications: response.notifications,
+      unreadCount: response.unreadCount,
+      total: response.total,
+      page: response.page,
+      totalPages: response.totalPages,
+      loading: false,
+      error: null
+    }),
+
+  addNotification: (notification: Notification) =>
+    set(state => ({
+      notifications: [notification, ...state.notifications],
+      unreadCount: notification.isRead ? state.unreadCount : state.unreadCount + 1,
+      total: state.total + 1
+    })),
+
+  markAsRead: (id: string) =>
+    set(state => ({
+      notifications: state.notifications.map(n =>
+        n.id === id ? { ...n, isRead: true } : n
+      ),
+      unreadCount: Math.max(0, state.unreadCount - 1)
+    })),
+
+  markAsUnread: (id: string) =>
+    set(state => ({
+      notifications: state.notifications.map(n =>
+        n.id === id ? { ...n, isRead: false } : n
+      ),
+      unreadCount: state.unreadCount + 1
+    })),
+
+  deleteNotification: (id: string) =>
+    set(state => {
+      const notification = state.notifications.find(n => n.id === id);
+      const wasUnread = notification && !notification.isRead;
+      
+      return {
+        notifications: state.notifications.filter(n => n.id !== id),
+        unreadCount: wasUnread ? Math.max(0, state.unreadCount - 1) : state.unreadCount,
+        total: Math.max(0, state.total - 1),
+        selectedIds: state.selectedIds.filter(selectedId => selectedId !== id)
+      };
+    }),
+
+  setFilters: (newFilters: Partial<NotificationFilters>) =>
+    set(state => ({
+      filters: { ...state.filters, ...newFilters },
+      selectedIds: []
+    })),
+
+  toggleSelection: (id: string) =>
+    set(state => ({
+      selectedIds: state.selectedIds.includes(id)
+        ? state.selectedIds.filter(selectedId => selectedId !== id)
+        : [...state.selectedIds, id]
+    })),
+
+  selectAll: () =>
+    set(state => ({
+      selectedIds: state.notifications.map(n => n.id)
+    })),
+
+  clearSelection: () =>
+    set({ selectedIds: [] }),
+
+  setLoading: (loading: boolean) =>
+    set({ loading }),
+
+  setError: (error: string | null) =>
+    set({ error, loading: false }),
+
+  setUnreadCount: (unreadCount: number) =>
+    set({ unreadCount }),
+
+  clearNotifications: () =>
+    set({
       notifications: [],
       unreadCount: 0,
       total: 0,
       page: 1,
       totalPages: 0,
-      loading: false,
-      error: null,
-      filters: {
-        page: 1,
-        limit: 10,
-        sortBy: 'createdAt',
-        sortOrder: 'desc'
-      },
-      selectedIds: [],
-      hasHydrated: false,
-      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
-
-      setNotifications: (response: NotificationResponse) => 
-        set({
-          notifications: response.notifications,
-          unreadCount: response.unreadCount,
-          total: response.total,
-          page: response.page,
-          totalPages: response.totalPages,
-          loading: false,
-          error: null
-        }),
-
-      addNotification: (notification: Notification) =>
-        set(state => ({
-          notifications: [notification, ...state.notifications],
-          unreadCount: notification.isRead ? state.unreadCount : state.unreadCount + 1,
-          total: state.total + 1
-        })),
-
-      markAsRead: (id: string) =>
-        set(state => ({
-          notifications: state.notifications.map(n =>
-            n.id === id ? { ...n, isRead: true } : n
-          ),
-          unreadCount: Math.max(0, state.unreadCount - 1)
-        })),
-
-      markAsUnread: (id: string) =>
-        set(state => ({
-          notifications: state.notifications.map(n =>
-            n.id === id ? { ...n, isRead: false } : n
-          ),
-          unreadCount: state.unreadCount + 1
-        })),
-
-      deleteNotification: (id: string) =>
-        set(state => {
-          const notification = state.notifications.find(n => n.id === id);
-          const wasUnread = notification && !notification.isRead;
-          
-          return {
-            notifications: state.notifications.filter(n => n.id !== id),
-            unreadCount: wasUnread ? Math.max(0, state.unreadCount - 1) : state.unreadCount,
-            total: Math.max(0, state.total - 1),
-            selectedIds: state.selectedIds.filter(selectedId => selectedId !== id)
-          };
-        }),
-
-      setFilters: (newFilters: Partial<NotificationFilters>) =>
-        set(state => ({
-          filters: { ...state.filters, ...newFilters },
-          selectedIds: []
-        })),
-
-      toggleSelection: (id: string) =>
-        set(state => ({
-          selectedIds: state.selectedIds.includes(id)
-            ? state.selectedIds.filter(selectedId => selectedId !== id)
-            : [...state.selectedIds, id]
-        })),
-
-      selectAll: () =>
-        set(state => ({
-          selectedIds: state.notifications.map(n => n.id)
-        })),
-
-      clearSelection: () =>
-        set({ selectedIds: [] }),
-
-      setLoading: (loading: boolean) =>
-        set({ loading }),
-
-      setError: (error: string | null) =>
-        set({ error, loading: false }),
-
-      setUnreadCount: (unreadCount: number) =>
-        set({ unreadCount }),
-
-      clearNotifications: () =>
-        set({
-          notifications: [],
-          unreadCount: 0,
-          total: 0,
-          page: 1,
-          totalPages: 0,
-          selectedIds: []
-        }),
-
-      resetFilters: () =>
-        set({
-          filters: {
-            page: 1,
-            limit: 10,
-            sortBy: 'createdAt',
-            sortOrder: 'desc'
-          },
-          selectedIds: []
-        })
-    }),
-    {
-      name: 'notification-filters-storage',
-      storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ filters: state.filters }),
-      onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
-      },
-    }
-  )
-);
+      selectedIds: []
+    })
+}));

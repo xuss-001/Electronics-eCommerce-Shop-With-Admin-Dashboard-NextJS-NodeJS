@@ -3,8 +3,8 @@
 // Name of the component: HeartElement.tsx
 // Developer: Aleksandar Kuzmanovic
 // Version: 1.0
-// Component call: <HeartElement wishQuantity={number} />
-// Input parameters: wishQuantity: number
+// Component call: <HeartElement />
+// Input parameters: no input parameters
 // Output: wishlist icon with quantity
 // *********************
 
