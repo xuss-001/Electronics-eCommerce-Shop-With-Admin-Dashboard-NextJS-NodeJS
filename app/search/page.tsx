@@ -4,7 +4,7 @@ import { ProductItem, SectionTitle } from "@/components";
 import apiClient from "@/lib/api";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { sanitize } from "@/lib/sanitize";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
 interface PaginationInfo {
   currentPage: number;
@@ -21,30 +21,43 @@ interface SearchResult {
 const SearchPage = () => {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const pathname = usePathname();
 
-  const initialQuery = searchParams.get("search") || "";
+  const urlQuery = searchParams.get("search") || "";
 
-  const [searchInput, setSearchInput] = useState<string>(initialQuery);
+  const [searchInput, setSearchInput] = useState<string>(urlQuery);
   const [products, setProducts] = useState<any[]>([]);
   const [pagination, setPagination] = useState<PaginationInfo | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
-  const [hasSearched, setHasSearched] = useState<boolean>(!!initialQuery);
+  const [hasSearched, setHasSearched] = useState<boolean>(!!urlQuery);
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchSearchResults = useCallback(async (query: string, page: number) => {
-    if (!query.trim()) {
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
       setProducts([]);
       setPagination(null);
+      setLoading(false);
       return;
     }
+
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
 
     setLoading(true);
     try {
       const data = await apiClient.get(
-        `/api/search?query=${encodeURIComponent(query)}&page=${page}`
+        `/api/search?query=${encodeURIComponent(trimmedQuery)}&page=${page}`,
+        { signal: abortController.signal }
       );
+
+      if (abortController.signal.aborted) return;
 
       if (!data.ok) {
         console.error("Failed to fetch search results:", data.statusText);
@@ -52,44 +65,66 @@ const SearchPage = () => {
         setPagination(null);
       } else {
         const result: SearchResult = await data.json();
+        if (abortController.signal.aborted) return;
         setProducts(result.products || []);
         setPagination(result.pagination || null);
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.name === "AbortError") return;
       console.error("Error fetching search results:", error);
       setProducts([]);
       setPagination(null);
     } finally {
-      setLoading(false);
+      if (!abortController.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (initialQuery) {
-      fetchSearchResults(initialQuery, 1);
-    }
-  }, [initialQuery, fetchSearchResults]);
+    const trimmedUrlQuery = urlQuery.trim();
 
-  useEffect(() => {
-    if (!searchInput.trim()) {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
+    if (!trimmedUrlQuery) {
       setProducts([]);
       setPagination(null);
       setHasSearched(false);
+      setLoading(false);
       return;
     }
 
+    if (searchInput !== trimmedUrlQuery) {
+      setSearchInput(trimmedUrlQuery);
+    }
+
+    setCurrentPage(1);
+    setHasSearched(true);
+    fetchSearchResults(trimmedUrlQuery, 1);
+  }, [urlQuery, fetchSearchResults]);
+
+  useEffect(() => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
 
+    const trimmedInput = searchInput.trim();
+
+    if (!trimmedInput) {
+      setProducts([]);
+      setPagination(null);
+      setHasSearched(false);
+      if (urlQuery) {
+        router.replace(`${pathname}`, { scroll: false });
+      }
+      return;
+    }
+
     debounceTimerRef.current = setTimeout(() => {
-      setCurrentPage(1);
-      setHasSearched(true);
-      fetchSearchResults(searchInput, 1);
-      router.replace(`/search?search=${encodeURIComponent(searchInput)}`, { scroll: false });
+      if (trimmedInput !== urlQuery.trim()) {
+        router.replace(
+          `${pathname}?search=${encodeURIComponent(trimmedInput)}`,
+          { scroll: false }
+        );
+      }
     }, 300);
 
     return () => {
@@ -97,7 +132,18 @@ const SearchPage = () => {
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [searchInput, fetchSearchResults, router]);
+  }, [searchInput, urlQuery, pathname, router]);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, []);
 
   const handlePageChange = (newPage: number) => {
     if (!pagination || newPage < 1 || newPage > pagination.totalPages) return;
