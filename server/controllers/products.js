@@ -398,6 +398,32 @@ const searchProducts = asyncHandler(async (request, response) => {
     throw new AppError("Query parameter is required", 400);
   }
 
+  const trimmedQuery = String(query).trim();
+
+  if (!trimmedQuery) {
+    throw new AppError("Search query cannot be empty", 400);
+  }
+
+  if (trimmedQuery.length < 1) {
+    throw new AppError("Search query must be at least 1 character", 400);
+  }
+
+  if (trimmedQuery.length > 100) {
+    throw new AppError("Search query must be less than 100 characters", 400);
+  }
+
+  const dangerousPatterns = [
+    /<script/i,
+    /javascript:/i,
+    /on\w+\s*=/i,
+    /data:/i,
+    /<\w+[^>]*>/,
+  ];
+
+  if (dangerousPatterns.some(pattern => pattern.test(trimmedQuery))) {
+    throw new AppError("Search query contains invalid characters", 400);
+  }
+
   const page = Number(request.query.page);
   const validatedPage = (page && page > 0) ? page : 1;
   const pageSize = 12;
@@ -406,12 +432,14 @@ const searchProducts = asyncHandler(async (request, response) => {
     OR: [
       {
         title: {
-          contains: query,
+          contains: trimmedQuery,
+          mode: "insensitive",
         },
       },
       {
         description: {
-          contains: query,
+          contains: trimmedQuery,
+          mode: "insensitive",
         },
       },
     ],

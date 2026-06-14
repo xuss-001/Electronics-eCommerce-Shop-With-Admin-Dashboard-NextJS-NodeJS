@@ -6,6 +6,8 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { sanitize } from "@/lib/sanitize";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
+const MAX_SEARCH_LENGTH = 100;
+
 interface PaginationInfo {
   currentPage: number;
   pageSize: number;
@@ -16,6 +18,10 @@ interface PaginationInfo {
 interface SearchResult {
   products: any[];
   pagination: PaginationInfo;
+}
+
+interface ApiError {
+  error?: string;
 }
 
 const SearchPage = () => {
@@ -31,6 +37,7 @@ const SearchPage = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [loading, setLoading] = useState<boolean>(false);
   const [hasSearched, setHasSearched] = useState<boolean>(!!urlQuery);
+  const [error, setError] = useState<string | null>(null);
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -41,6 +48,7 @@ const SearchPage = () => {
       setProducts([]);
       setPagination(null);
       setLoading(false);
+      setError(null);
       return;
     }
 
@@ -51,6 +59,7 @@ const SearchPage = () => {
     abortControllerRef.current = abortController;
 
     setLoading(true);
+    setError(null);
     try {
       const data = await apiClient.get(
         `/api/search?query=${encodeURIComponent(trimmedQuery)}&page=${page}`,
@@ -61,17 +70,29 @@ const SearchPage = () => {
 
       if (!data.ok) {
         console.error("Failed to fetch search results:", data.statusText);
+        let errorMsg = "Failed to fetch search results";
+        try {
+          const errData: ApiError = await data.json();
+          if (errData?.error) {
+            errorMsg = errData.error;
+          }
+        } catch {
+          // ignore
+        }
+        setError(errorMsg);
         setProducts([]);
         setPagination(null);
       } else {
         const result: SearchResult = await data.json();
         if (abortController.signal.aborted) return;
+        setError(null);
         setProducts(result.products || []);
         setPagination(result.pagination || null);
       }
     } catch (error: any) {
       if (error?.name === "AbortError") return;
       console.error("Error fetching search results:", error);
+      setError("An unexpected error occurred. Please try again.");
       setProducts([]);
       setPagination(null);
     } finally {
@@ -89,6 +110,7 @@ const SearchPage = () => {
       setPagination(null);
       setHasSearched(false);
       setLoading(false);
+      setError(null);
       return;
     }
 
@@ -112,6 +134,7 @@ const SearchPage = () => {
       setProducts([]);
       setPagination(null);
       setHasSearched(false);
+      setError(null);
       if (urlQuery) {
         router.replace(`${pathname}`, { scroll: false });
       }
@@ -152,6 +175,9 @@ const SearchPage = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const charCount = searchInput.length;
+  const isOverLimit = charCount > MAX_SEARCH_LENGTH;
+
   return (
     <div>
       <SectionTitle title="Search Page" path="Home | Search" />
@@ -163,12 +189,30 @@ const SearchPage = () => {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search for products..."
-              className="w-full px-4 py-3 text-lg border-2 border-gray-300 rounded-xl focus:outline-none focus:border-blue-500 transition-colors"
+              maxLength={MAX_SEARCH_LENGTH}
+              className={`w-full px-4 py-3 text-lg border-2 rounded-xl focus:outline-none transition-colors ${
+                isOverLimit || error
+                  ? "border-red-500 focus:border-red-500"
+                  : "border-gray-300 focus:border-blue-500"
+              }`}
             />
+            <div className="flex justify-between mt-2 px-1 text-sm">
+              <span className="text-gray-500">
+                Case-insensitive search
+              </span>
+              <span className={isOverLimit ? "text-red-500 font-semibold" : "text-gray-500"}>
+                {charCount}/{MAX_SEARCH_LENGTH}
+              </span>
+            </div>
+            {error && (
+              <div className="mt-2 px-3 py-2 bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg">
+                {error}
+              </div>
+            )}
           </div>
         </div>
 
-        {hasSearched && searchInput && (
+        {hasSearched && searchInput && !error && (
           <h3 className="text-4xl text-center py-6 max-sm:text-3xl">
             Showing results for {sanitize(searchInput)}
             {pagination && (
@@ -185,7 +229,7 @@ const SearchPage = () => {
           </div>
         )}
 
-        {!loading && (
+        {!loading && !error && (
           <div className="grid grid-cols-4 justify-items-center gap-x-2 gap-y-5 max-[1300px]:grid-cols-3 max-lg:grid-cols-2 max-[500px]:grid-cols-1">
             {products.length > 0 ? (
               products.map((product: any) => (
@@ -199,7 +243,7 @@ const SearchPage = () => {
           </div>
         )}
 
-        {!loading && pagination && pagination.totalPages > 1 && (
+        {!loading && !error && pagination && pagination.totalPages > 1 && (
           <div className="join flex justify-center py-16">
             <button
               className="join-item btn btn-lg bg-blue-500 text-white hover:bg-white hover:text-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
