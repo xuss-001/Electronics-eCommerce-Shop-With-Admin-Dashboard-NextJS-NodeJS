@@ -39,6 +39,12 @@ const {
   orderLimiter
 } = require('./middleware/rateLimiter');
 
+// Import authentication middleware
+const {
+  authenticateToken,
+  requireAdmin
+} = require('./middleware/auth');
+
 
 const {
   handleServerError
@@ -122,15 +128,15 @@ app.use("/api/products", productsRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/api/images", productImagesRouter);
 app.use("/api/main-image", mainImageRouter);
-app.use("/api/users", userRouter);
 app.use("/api/search", searchRouter);
-app.use("/api/orders", orderRouter);
-app.use('/api/order-product', orderProductRouter);
 app.use("/api/slugs", slugRouter);
-// app.use("/api/wishlist", wishlistRouter);
-app.use("/api/notifications", notificationsRouter);
-app.use("/api/merchants", merchantRouter); 
-app.use("/api/bulk-upload", bulkUploadRouter);
+
+app.use("/api/users", authenticateToken, userRouter);
+app.use("/api/orders", authenticateToken, orderRouter);
+app.use('/api/order-product', authenticateToken, orderProductRouter);
+app.use("/api/notifications", authenticateToken, notificationsRouter);
+app.use("/api/merchants", authenticateToken, requireAdmin, merchantRouter); 
+app.use("/api/bulk-upload", authenticateToken, requireAdmin, bulkUploadRouter);
 
 // Health check endpoint (no rate limiting)
 app.get('/health', (req, res) => {

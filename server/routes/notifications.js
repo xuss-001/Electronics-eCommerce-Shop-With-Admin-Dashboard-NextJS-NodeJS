@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAdmin } = require('../middleware/auth');
 const router = express.Router();
 const {
   getUserNotifications,
@@ -16,8 +17,8 @@ router.get('/:userId/unread-count', getUnreadCount);
 // GET /api/notifications/:userId - Get user notifications with filtering and pagination
 router.get('/:userId', getUserNotifications);
 
-// POST /api/notifications - Create new notification
-router.post('/', createNotification);
+// POST /api/notifications - Create new notification (admin only)
+router.post('/', requireAdmin, createNotification);
 
 // POST /api/notifications/mark-read - Bulk mark notifications as read
 router.post('/mark-read', bulkMarkAsRead);

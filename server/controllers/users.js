@@ -2,16 +2,24 @@ const prisma = require("../utills/db");
 const bcrypt = require("bcryptjs");
 const { asyncHandler, AppError } = require("../utills/errorHandler");
 
-// Helper function to exclude password from user object
 function excludePassword(user) {
   if (!user) return user;
   const { password, ...userWithoutPassword } = user;
   return userWithoutPassword;
 }
 
+function isAdmin(user) {
+  return user?.role === "admin";
+}
+
+function canAccessUser(requestUser, targetUserId) {
+  if (!requestUser) return false;
+  if (isAdmin(requestUser)) return true;
+  return requestUser.id === targetUserId;
+}
+
 const getAllUsers = asyncHandler(async (request, response) => {
   const users = await prisma.user.findMany({});
-  // Exclude password from all users
   const usersWithoutPasswords = users.map(user => excludePassword(user));
   return response.json(usersWithoutPasswords);
 });
@@ -19,20 +27,28 @@ const getAllUsers = asyncHandler(async (request, response) => {
 const createUser = asyncHandler(async (request, response) => {
   const { email, password, role } = request.body;
 
-  // Basic validation
   if (!email || !password) {
     throw new AppError("Email and password are required", 400);
   }
 
-  // Email validation
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     throw new AppError("Invalid email format", 400);
   }
 
-  // Password validation
   if (password.length < 8) {
     throw new AppError("Password must be at least 8 characters long", 400);
+  }
+
+  let userRole = "user";
+  if (role) {
+    if (!isAdmin(request.user)) {
+      throw new AppError("Only admins can set user role", 403);
+    }
+    if (!["user", "admin", "merchant"].includes(role)) {
+      throw new AppError("Invalid role value", 400);
+    }
+    userRole = role;
   }
 
   const hashedPassword = await bcrypt.hash(password, 14);
@@ -41,10 +57,9 @@ const createUser = asyncHandler(async (request, response) => {
     data: {
       email,
       password: hashedPassword,
-      role: role || "user",
+      role: userRole,
     },
   });
-  // Exclude password from response
   return response.status(201).json(excludePassword(user));
 });
 
@@ -56,17 +71,18 @@ const updateUser = asyncHandler(async (request, response) => {
     throw new AppError("User ID is required", 400);
   }
 
+  if (!canAccessUser(request.user, id)) {
+    throw new AppError("You do not have permission to update this user", 403);
+  }
+
   const existingUser = await prisma.user.findUnique({
-    where: {
-      id: id,
-    },
+    where: { id: id },
   });
 
   if (!existingUser) {
     throw new AppError("User not found", 404);
   }
 
-  // Prepare update data
   const updateData = {};
   if (email) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -81,18 +97,21 @@ const updateUser = asyncHandler(async (request, response) => {
     }
     updateData.password = await bcrypt.hash(password, 14);
   }
-  if (role) {
+  if (role !== undefined) {
+    if (!isAdmin(request.user)) {
+      throw new AppError("Only admins can change user role", 403);
+    }
+    if (!["user", "admin", "merchant"].includes(role)) {
+      throw new AppError("Invalid role value", 400);
+    }
     updateData.role = role;
   }
 
   const updatedUser = await prisma.user.update({
-    where: {
-      id: existingUser.id,
-    },
+    where: { id: existingUser.id },
     data: updateData,
   });
 
-  // Exclude password from response
   return response.status(200).json(excludePassword(updatedUser));
 });
 
@@ -104,9 +123,7 @@ const deleteUser = asyncHandler(async (request, response) => {
   }
 
   const existingUser = await prisma.user.findUnique({
-    where: {
-      id: id,
-    },
+    where: { id: id },
   });
 
   if (!existingUser) {
@@ -114,9 +131,7 @@ const deleteUser = asyncHandler(async (request, response) => {
   }
 
   await prisma.user.delete({
-    where: {
-      id: id,
-    },
+    where: { id: id },
   });
   return response.status(204).send();
 });
@@ -128,17 +143,18 @@ const getUser = asyncHandler(async (request, response) => {
     throw new AppError("User ID is required", 400);
   }
 
+  if (!canAccessUser(request.user, id)) {
+    throw new AppError("You do not have permission to view this user", 403);
+  }
+
   const user = await prisma.user.findUnique({
-    where: {
-      id: id,
-    },
+    where: { id: id },
   });
   
   if (!user) {
     throw new AppError("User not found", 404);
   }
   
-  // Exclude password from response
   return response.status(200).json(excludePassword(user));
 });
 
@@ -150,16 +166,17 @@ const getUserByEmail = asyncHandler(async (request, response) => {
   }
 
   const user = await prisma.user.findUnique({
-    where: {
-      email: email,
-    },
+    where: { email: email },
   });
   
   if (!user) {
     throw new AppError("User not found", 404);
   }
+
+  if (!canAccessUser(request.user, user.id)) {
+    throw new AppError("You do not have permission to view this user", 403);
+  }
   
-  // Exclude password from response
   return response.status(200).json(excludePassword(user));
 });
 

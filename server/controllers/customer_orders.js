@@ -1,7 +1,16 @@
-const { PrismaClient } = require("@prisma/client");
-const prisma = new PrismaClient();
+const prisma = require("../utills/db");
 const { validateOrderData, ValidationError } = require('../utills/validation');
 const { createOrderUpdateNotification } = require('../utills/notificationHelpers');
+
+function isAdmin(user) {
+  return user?.role === "admin";
+}
+
+function canAccessOrder(requestUser, order) {
+  if (!requestUser) return false;
+  if (isAdmin(requestUser)) return true;
+  return order.email === requestUser.email;
+}
 
 async function createCustomerOrder(request, response) {
   try {
@@ -350,6 +359,13 @@ async function getCustomerOrder(request, response) {
       return response.status(404).json({ 
         error: "Order not found",
         details: "The specified order does not exist"
+      });
+    }
+    
+    if (!canAccessOrder(request.user, order)) {
+      return response.status(403).json({
+        error: "Access denied",
+        details: "You do not have permission to view this order"
       });
     }
     

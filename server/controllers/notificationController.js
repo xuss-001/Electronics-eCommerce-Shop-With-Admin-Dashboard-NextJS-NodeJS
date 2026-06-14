@@ -1,5 +1,14 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require("../utills/db");
+
+function isAdmin(user) {
+  return user?.role === "admin";
+}
+
+function canAccessNotification(requestUser, notificationUserId) {
+  if (!requestUser) return false;
+  if (isAdmin(requestUser)) return true;
+  return requestUser.id === notificationUserId;
+}
 
 /**
  * Get notifications for a user with filtering and pagination
@@ -16,6 +25,13 @@ const getUserNotifications = async (req, res) => {
       sortBy = 'createdAt',
       sortOrder = 'desc'
     } = req.query;
+
+    if (!canAccessNotification(req.user, userId)) {
+      return res.status(403).json({
+        error: 'Access denied',
+        details: 'You do not have permission to view these notifications'
+      });
+    }
 
     // Build filter conditions
     const where = {
@@ -137,6 +153,21 @@ const updateNotification = async (req, res) => {
       return res.status(400).json({ error: 'isRead must be a boolean value' });
     }
 
+    const existingNotification = await prisma.notification.findUnique({
+      where: { id }
+    });
+
+    if (!existingNotification) {
+      return res.status(404).json({ error: 'Notification not found' });
+    }
+
+    if (!canAccessNotification(req.user, existingNotification.userId)) {
+      return res.status(403).json({
+        error: 'Access denied',
+        details: 'You do not have permission to update this notification'
+      });
+    }
+
     const notification = await prisma.notification.update({
       where: { id },
       data: { isRead }
@@ -167,6 +198,13 @@ const bulkMarkAsRead = async (req, res) => {
       return res.status(400).json({ error: 'userId is required' });
     }
 
+    if (!canAccessNotification(req.user, userId)) {
+      return res.status(403).json({
+        error: 'Access denied',
+        details: 'You do not have permission to modify these notifications'
+      });
+    }
+
     const updateResult = await prisma.notification.updateMany({
       where: {
         id: { in: notificationIds },
@@ -192,6 +230,17 @@ const deleteNotification = async (req, res) => {
   try {
     const { id } = req.params;
     const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required in request body' });
+    }
+
+    if (!canAccessNotification(req.user, userId)) {
+      return res.status(403).json({
+        error: 'Access denied',
+        details: 'You do not have permission to delete this notification'
+      });
+    }
 
     // Ensure user can only delete their own notifications
     const notification = await prisma.notification.findFirst({
@@ -228,6 +277,13 @@ const bulkDeleteNotifications = async (req, res) => {
       return res.status(400).json({ error: 'userId is required' });
     }
 
+    if (!canAccessNotification(req.user, userId)) {
+      return res.status(403).json({
+        error: 'Access denied',
+        details: 'You do not have permission to delete these notifications'
+      });
+    }
+
     const deleteResult = await prisma.notification.deleteMany({
       where: {
         id: { in: notificationIds },
@@ -251,6 +307,13 @@ const bulkDeleteNotifications = async (req, res) => {
 const getUnreadCount = async (req, res) => {
   try {
     const { userId } = req.params;
+
+    if (!canAccessNotification(req.user, userId)) {
+      return res.status(403).json({
+        error: 'Access denied',
+        details: 'You do not have permission to view this notification count'
+      });
+    }
 
     const unreadCount = await prisma.notification.count({
       where: { userId, isRead: false }

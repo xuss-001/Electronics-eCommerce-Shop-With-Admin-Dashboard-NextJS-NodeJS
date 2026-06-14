@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -11,13 +12,13 @@ const {
   } = require('../controllers/customer_orders');
 
   router.route('/')
-  .get(getAllOrders)
+  .get(requireAdmin, getAllOrders)
   .post(createCustomerOrder);
 
   router.route('/:id')
   .get(getCustomerOrder)
-  .put(updateCustomerOrder) 
-  .delete(deleteCustomerOrder); 
+  .put(requireAdmin, updateCustomerOrder) 
+  .delete(requireAdmin, deleteCustomerOrder); 
 
 
   module.exports = router;

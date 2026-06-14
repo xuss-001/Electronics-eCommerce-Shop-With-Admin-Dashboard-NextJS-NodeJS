@@ -1,4 +1,5 @@
 const express = require("express");
+const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 const {
@@ -10,13 +11,13 @@ const {
   getProductById,
 } = require("../controllers/products");
 
-router.route("/").get(getAllProducts).post(createProduct);
+router.route("/").get(getAllProducts).post(authenticateToken, requireAdmin, createProduct);
 
 
 router
   .route("/:id")
   .get(getProductById)
-  .put(updateProduct)
-  .delete(deleteProduct);
+  .put(authenticateToken, requireAdmin, updateProduct)
+  .delete(authenticateToken, requireAdmin, deleteProduct);
 
 module.exports = router;
