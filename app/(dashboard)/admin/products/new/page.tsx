@@ -36,7 +36,7 @@ const AddNewProduct = () => {
       !product.merchantId ||
       product.title === "" ||
       product.manufacturer === "" ||
-      product.description == "" ||
+      product.description === "" ||
       product.slug === ""
     ) {
       toast.error("Please enter values in input fields");
@@ -95,7 +95,7 @@ const AddNewProduct = () => {
       if (response.ok) {
         const data = await response.json();
         if (data?.filename) {
-          setProduct((prev) => ({ ...prev, mainImage: data.filename }));
+          setProduct((prev) => prev ? { ...prev, mainImage: data.filename } : prev);
         }
       } else {
         toast.error("File upload unsuccessful");

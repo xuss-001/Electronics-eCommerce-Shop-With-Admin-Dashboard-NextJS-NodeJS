@@ -7,17 +7,16 @@ export const apiClient = {
     const url = `${this.baseUrl}${endpoint}`;
     
     const isFormData = options.body instanceof FormData;
+    const { headers: userHeaders, ...restOptions } = options;
     
-    const defaultOptions: RequestInit = {
-      headers: isFormData
-        ? { ...options.headers }
-        : {
-            'Content-Type': 'application/json',
-            ...options.headers,
-          },
-    };
+    const headers = isFormData
+      ? { ...userHeaders }
+      : {
+          'Content-Type': 'application/json',
+          ...userHeaders,
+        };
     
-    return fetch(url, { ...defaultOptions, ...options });
+    return fetch(url, { ...restOptions, headers });
   },
   
   get: (endpoint: string, options?: RequestInit) => 
