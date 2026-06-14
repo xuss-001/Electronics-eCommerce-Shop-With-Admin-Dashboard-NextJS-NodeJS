@@ -132,11 +132,13 @@ app.use("/api/search", searchRouter);
 app.use("/api/slugs", slugRouter);
 
 app.use("/api/users", authenticateToken, userRouter);
-app.use("/api/orders", authenticateToken, orderRouter);
-app.use('/api/order-product', authenticateToken, orderProductRouter);
 app.use("/api/notifications", authenticateToken, notificationsRouter);
 app.use("/api/merchants", authenticateToken, requireAdmin, merchantRouter); 
 app.use("/api/bulk-upload", authenticateToken, requireAdmin, bulkUploadRouter);
+
+// Order routes - mixed auth (some public, some protected)
+app.use("/api/orders", orderRouter);
+app.use('/api/order-product', orderProductRouter);
 
 // Health check endpoint (no rate limiting)
 app.get('/health', (req, res) => {

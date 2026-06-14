@@ -22,7 +22,7 @@ const {
   .delete(requireAdmin, deleteUser);
 
   router.route('/email/:email')
-  .get(requireAdmin, getUserByEmail);
+  .get(getUserByEmail);
 
 
   module.exports = router;

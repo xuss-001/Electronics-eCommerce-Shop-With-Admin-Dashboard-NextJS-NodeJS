@@ -23,13 +23,15 @@ const authenticateToken = async (req, res, next) => {
 
     if (!JWT_SECRET) {
       console.warn('⚠️  JWT_SECRET not configured, skipping token verification in dev mode');
-      req.user = { role: 'admin' };
+      req.user = { id: 'dev-user', email: 'dev@example.com', role: 'admin' };
       return next();
     }
 
     const decoded = jwt.verify(token, JWT_SECRET);
     
-    if (!decoded || !decoded.id) {
+    const userId = decoded.sub || decoded.id;
+    
+    if (!decoded || !userId) {
       return res.status(401).json({ 
         error: 'Invalid token',
         details: 'Token payload is invalid'
@@ -37,7 +39,7 @@ const authenticateToken = async (req, res, next) => {
     }
 
     const user = await prisma.user.findUnique({
-      where: { id: decoded.id },
+      where: { id: userId },
       select: { id: true, email: true, role: true }
     });
 
