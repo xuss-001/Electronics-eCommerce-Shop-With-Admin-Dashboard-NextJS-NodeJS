@@ -44,20 +44,15 @@ const AddNewProduct = () => {
     }
 
     try {
-      // Sanitize form data before sending to API
       const sanitizedProduct = sanitizeFormData(product);
 
-      console.log("Sending product data:", sanitizedProduct);
-
-      // Correct usage of apiClient.post
       const response = await apiClient.post(`/api/products`, sanitizedProduct);
 
       if (response.status === 201) {
-        const data = await response.json();
-        console.log("Product created successfully:", data);
+        await response.json();
         toast.success("Product added successfully");
         setProduct({
-          merchantId: "",
+          merchantId: merchants[0]?.id || "",
           title: "",
           price: 0,
           manufacturer: "",
@@ -69,11 +64,9 @@ const AddNewProduct = () => {
         });
       } else {
         const errorData = await response.json();
-        console.error("Failed to create product:", errorData);
-        toast.error(`"Error:" ${errorData.message || "Failed to add product"}`);
+        toast.error(errorData.message || "Failed to add product");
       }
     } catch (error) {
-      console.error("Error adding product:", error);
       toast.error("Network error. Please try again.");
     }
   };
@@ -97,18 +90,18 @@ const AddNewProduct = () => {
     formData.append("uploadedFile", file);
 
     try {
-      const response = await apiClient.post("/api/main-image", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await apiClient.post("/api/main-image", formData);
 
       if (response.ok) {
         const data = await response.json();
+        if (data?.filename) {
+          setProduct((prev) => ({ ...prev, mainImage: data.filename }));
+        }
       } else {
-        console.error("File upload unsuccessfull");
+        toast.error("File upload unsuccessful");
       }
     } catch (error) {
-      console.error("Error happend while sending request:", error);
+      toast.error("Error happened while uploading file");
     }
   };
 
@@ -120,17 +113,10 @@ const AddNewProduct = () => {
       })
       .then((data) => {
         setCategories(data);
-        setProduct({
-          merchantId: product.merchantId || "",
-          title: "",
-          price: 0,
-          manufacturer: "",
-          inStock: 1,
-          mainImage: "",
-          description: "",
-          slug: "",
-          categoryId: data[0]?.id,
-        });
+        setProduct((prev) => ({
+          ...prev,
+          categoryId: prev.categoryId || data[0]?.id || "",
+        }));
       });
   };
 
@@ -233,7 +219,9 @@ const AddNewProduct = () => {
               <span className="label-text">Product price:</span>
             </div>
             <input
-              type="text"
+              type="number"
+              step="0.01"
+              min="0"
               className="input input-bordered w-full max-w-xs"
               value={product?.price}
               onChange={(e) =>

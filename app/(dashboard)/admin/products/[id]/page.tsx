@@ -10,6 +10,7 @@ import {
 } from "../../../../../utils/categoryFormating";
 import { nanoid } from "nanoid";
 import apiClient from "@/lib/api";
+import { sanitizeFormData } from "@/lib/form-sanitize";
 
 interface DashboardProductDetailsProps {
   params: Promise<{ id: string }>;
@@ -64,7 +65,8 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
     }
 
     try {
-      const response = await apiClient.put(`/api/products/${id}`, product);
+      const sanitizedProduct = sanitizeFormData(product);
+      const response = await apiClient.put(`/api/products/${id}`, sanitizedProduct);
 
       if (response.status === 200) {
         await response.json();
@@ -76,30 +78,27 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
         );
       }
     } catch (error) {
-      console.error("Error updating product:", error);
       toast.error("There was an error while updating product");
     }
   };
 
-  // functionality for uploading main image file
   const uploadFile = async (file: any) => {
     const formData = new FormData();
     formData.append("uploadedFile", file);
 
     try {
-      const response = await apiClient.post("/api/main-image", {
-        method: "POST",
-        body: formData,
-      });
+      const response = await apiClient.post("/api/main-image", formData);
 
       if (response.ok) {
         const data = await response.json();
+        if (data?.filename) {
+          setProduct((prev) => prev ? { ...prev, mainImage: data.filename } : prev);
+        }
       } else {
         toast.error("File upload unsuccessful.");
       }
     } catch (error) {
-      console.error("There was an error while during request sending:", error);
-      toast.error("There was an error during request sending");
+      toast.error("There was an error during file upload");
     }
   };
 
@@ -169,7 +168,9 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
               <span className="label-text">Product price:</span>
             </div>
             <input
-              type="text"
+              type="number"
+              step="0.01"
+              min="0"
               className="input input-bordered w-full max-w-xs"
               value={product?.price || ""}
               onChange={(e) =>
