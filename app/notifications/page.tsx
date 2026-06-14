@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -45,6 +45,20 @@ const buildFiltersFromUrl = (searchParams: URLSearchParams): NotificationFilters
   return filters;
 };
 
+const buildUrlFromFilters = (newFilters: NotificationFilters): string => {
+  const params = new URLSearchParams();
+
+  if (newFilters.search) params.set('search', newFilters.search);
+  if (newFilters.type) params.set('type', newFilters.type);
+  if (newFilters.isRead !== undefined) params.set('isRead', String(newFilters.isRead));
+  params.set('page', String(newFilters.page ?? 1));
+  params.set('limit', String(newFilters.limit ?? 10));
+  params.set('sortBy', newFilters.sortBy ?? 'createdAt');
+  params.set('sortOrder', newFilters.sortOrder ?? 'desc');
+
+  return params.toString();
+};
+
 const NotificationsPage = () => {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -63,8 +77,6 @@ const NotificationsPage = () => {
     fetchNotifications,
     markSelectedAsRead,
     deleteSelectedNotifications,
-    updateFilters,
-    loadMore,
     markNotificationAsRead,
     deleteNotificationById
   } = useNotifications();
@@ -72,6 +84,7 @@ const NotificationsPage = () => {
   const { toggleSelection, selectAll, clearSelection, setFilters } = useNotificationStore();
 
   const urlFilters = buildFiltersFromUrl(searchParams);
+  const lastFetchedRef = useRef<string>('');
 
   const [searchTerm, setSearchTerm] = useState(urlFilters.search || '');
   const [selectedType, setSelectedType] = useState<string>(urlFilters.type || 'all');
@@ -79,34 +92,24 @@ const NotificationsPage = () => {
     urlFilters.isRead === undefined ? 'all' : urlFilters.isRead ? 'read' : 'unread'
   );
 
-  const syncUrlToStore = useCallback(() => {
+  useEffect(() => {
     setFilters(urlFilters);
-  }, [urlFilters, setFilters]);
 
-  useEffect(() => {
-    syncUrlToStore();
-  }, [syncUrlToStore]);
+    setSearchTerm(prev => prev !== (urlFilters.search || '') ? (urlFilters.search || '') : prev);
+    setSelectedType(prev => prev !== (urlFilters.type || 'all') ? (urlFilters.type || 'all') : prev);
+    setSelectedStatus(prev => {
+      const expected = urlFilters.isRead === undefined ? 'all' : urlFilters.isRead ? 'read' : 'unread';
+      return prev !== expected ? expected : prev;
+    });
 
-  const updateUrl = useCallback((newFilters: NotificationFilters) => {
-    const params = new URLSearchParams();
-
-    if (newFilters.search) params.set('search', newFilters.search);
-    if (newFilters.type) params.set('type', newFilters.type);
-    if (newFilters.isRead !== undefined) params.set('isRead', String(newFilters.isRead));
-    params.set('page', String(newFilters.page ?? 1));
-    params.set('limit', String(newFilters.limit ?? 10));
-    params.set('sortBy', newFilters.sortBy ?? 'createdAt');
-    params.set('sortOrder', newFilters.sortOrder ?? 'desc');
-
-    router.replace(`${pathname}?${params}`);
-  }, [pathname, router]);
-
-  useEffect(() => {
-    if (status === 'loading') return;
-    if (!session) return;
-
-    fetchNotifications(urlFilters);
-  }, [session, status, fetchNotifications, urlFilters]);
+    const urlKey = buildUrlFromFilters(urlFilters);
+    if (lastFetchedRef.current !== urlKey) {
+      lastFetchedRef.current = urlKey;
+      if (session) {
+        fetchNotifications(urlFilters);
+      }
+    }
+  }, [urlFilters, session]);
 
   useEffect(() => {
     if (status === 'loading') return;
@@ -116,6 +119,11 @@ const NotificationsPage = () => {
     }
   }, [session, status, router]);
 
+  const navigateWithFilters = useCallback((newFilters: NotificationFilters) => {
+    const query = buildUrlFromFilters(newFilters);
+    router.replace(`${pathname}?${query}`);
+  }, [pathname, router]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const newFilters: NotificationFilters = {
@@ -123,8 +131,7 @@ const NotificationsPage = () => {
       search: searchTerm || undefined,
       page: 1
     };
-    updateFilters(newFilters);
-    updateUrl(newFilters);
+    navigateWithFilters(newFilters);
   };
 
   const handleTypeFilter = (type: string) => {
@@ -134,8 +141,7 @@ const NotificationsPage = () => {
       type: type === 'all' ? undefined : type as NotificationType,
       page: 1
     };
-    updateFilters(newFilters);
-    updateUrl(newFilters);
+    navigateWithFilters(newFilters);
   };
 
   const handleStatusFilter = (status: string) => {
@@ -145,8 +151,7 @@ const NotificationsPage = () => {
       isRead: status === 'all' ? undefined : status === 'read',
       page: 1
     };
-    updateFilters(newFilters);
-    updateUrl(newFilters);
+    navigateWithFilters(newFilters);
   };
 
   const handleBulkMarkAsRead = async () => {
@@ -170,20 +175,13 @@ const NotificationsPage = () => {
   };
 
   const handleClearFilters = () => {
-    setSearchTerm('');
-    setSelectedType('all');
-    setSelectedStatus('all');
-    setFilters(DEFAULT_FILTERS);
-    updateUrl(DEFAULT_FILTERS);
-    fetchNotifications(DEFAULT_FILTERS);
+    navigateWithFilters(DEFAULT_FILTERS);
   };
 
   const handleLoadMore = () => {
     if (page < totalPages) {
       const newFilters = { ...filters, page: page + 1 };
-      updateFilters(newFilters);
-      updateUrl(newFilters);
-      loadMore();
+      navigateWithFilters(newFilters);
     }
   };
 

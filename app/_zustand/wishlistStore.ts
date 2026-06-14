@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import { safeLocalStorage } from "./safeStorage";
 
 export type State = {
   wishlist: ProductInWishlist[];
@@ -59,7 +60,7 @@ export const useWishlistStore = create<State & Actions>()(
     }),
     {
       name: "wishlist-storage",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state) => ({ wishlist: state.wishlist, wishQuantity: state.wishQuantity }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);

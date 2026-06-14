@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
+import { safeLocalStorage } from "./safeStorage";
 
 export type ProductInCart = {
   id: string;
@@ -105,7 +106,7 @@ export const useProductStore = create<State & Actions>()(
     }),
     {
       name: "products-storage",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state) => ({ products: state.products, allQuantity: state.allQuantity, total: state.total }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);

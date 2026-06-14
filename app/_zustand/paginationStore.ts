@@ -16,22 +16,16 @@ export type Actions = {
   resetAllPages: () => void;
 };
 
-const touchPageKey = (
+const touchAndEvict = (
   pages: Record<string, number>,
   pageOrder: string[],
   pageKey: string
 ): { pages: Record<string, number>; pageOrder: string[] } => {
   const newOrder = pageOrder.filter((k) => k !== pageKey);
   newOrder.push(pageKey);
-  return { pages, pageOrder: newOrder };
-};
 
-const evictIfNeeded = (
-  pages: Record<string, number>,
-  pageOrder: string[]
-): { pages: Record<string, number>; pageOrder: string[] } => {
   let evictedPages = { ...pages };
-  let evictedOrder = [...pageOrder];
+  let evictedOrder = [...newOrder];
 
   while (evictedOrder.length > MAX_PAGES) {
     const oldestKey = evictedOrder.shift();
@@ -48,21 +42,13 @@ export const usePaginationStore = create<State & Actions>((set, get) => ({
   pageOrder: [],
 
   getPage: (pageKey: string) => {
-    const state = get();
-    if (!(pageKey in state.pages)) {
-      return 1;
-    }
-    const { pages, pageOrder } = touchPageKey(state.pages, state.pageOrder, pageKey);
-    set({ pages, pageOrder });
-    return state.pages[pageKey];
+    return get().pages[pageKey] ?? 1;
   },
 
   setPage: (pageKey: string, page: number) => {
     set((state) => {
       const newPages = { ...state.pages, [pageKey]: Math.max(1, page) };
-      let { pages, pageOrder } = touchPageKey(newPages, state.pageOrder, pageKey);
-      const evicted = evictIfNeeded(pages, pageOrder);
-      return { pages: evicted.pages, pageOrder: evicted.pageOrder };
+      return touchAndEvict(newPages, state.pageOrder, pageKey);
     });
   },
 
@@ -70,9 +56,7 @@ export const usePaginationStore = create<State & Actions>((set, get) => ({
     set((state) => {
       const currentPage = state.pages[pageKey] ?? 1;
       const newPages = { ...state.pages, [pageKey]: currentPage + 1 };
-      let { pages, pageOrder } = touchPageKey(newPages, state.pageOrder, pageKey);
-      const evicted = evictIfNeeded(pages, pageOrder);
-      return { pages: evicted.pages, pageOrder: evicted.pageOrder };
+      return touchAndEvict(newPages, state.pageOrder, pageKey);
     });
   },
 
@@ -80,9 +64,7 @@ export const usePaginationStore = create<State & Actions>((set, get) => ({
     set((state) => {
       const currentPage = state.pages[pageKey] ?? 1;
       const newPages = { ...state.pages, [pageKey]: Math.max(1, currentPage - 1) };
-      let { pages, pageOrder } = touchPageKey(newPages, state.pageOrder, pageKey);
-      const evicted = evictIfNeeded(pages, pageOrder);
-      return { pages: evicted.pages, pageOrder: evicted.pageOrder };
+      return touchAndEvict(newPages, state.pageOrder, pageKey);
     });
   },
 

@@ -14,22 +14,16 @@ export type Actions = {
   resetAllSortBy: () => void;
 };
 
-const touchSortKey = (
+const touchAndEvict = (
   sortBy: Record<string, string>,
   sortOrder: string[],
   pageKey: string
 ): { sortBy: Record<string, string>; sortOrder: string[] } => {
   const newOrder = sortOrder.filter((k) => k !== pageKey);
   newOrder.push(pageKey);
-  return { sortBy, sortOrder: newOrder };
-};
 
-const evictIfNeeded = (
-  sortBy: Record<string, string>,
-  sortOrder: string[]
-): { sortBy: Record<string, string>; sortOrder: string[] } => {
   let evictedSortBy = { ...sortBy };
-  let evictedOrder = [...sortOrder];
+  let evictedOrder = [...newOrder];
 
   while (evictedOrder.length > MAX_SORT_ENTRIES) {
     const oldestKey = evictedOrder.shift();
@@ -46,21 +40,13 @@ export const useSortStore = create<State & Actions>((set, get) => ({
   sortOrder: [],
 
   getSortBy: (pageKey: string) => {
-    const state = get();
-    if (!(pageKey in state.sortBy)) {
-      return "defaultSort";
-    }
-    const { sortBy, sortOrder } = touchSortKey(state.sortBy, state.sortOrder, pageKey);
-    set({ sortBy, sortOrder });
-    return state.sortBy[pageKey];
+    return get().sortBy[pageKey] ?? "defaultSort";
   },
 
   changeSortBy: (pageKey: string, mode: string) => {
     set((state) => {
       const newSortBy = { ...state.sortBy, [pageKey]: mode };
-      let { sortBy, sortOrder } = touchSortKey(newSortBy, state.sortOrder, pageKey);
-      const evicted = evictIfNeeded(sortBy, sortOrder);
-      return { sortBy: evicted.sortBy, sortOrder: evicted.sortOrder };
+      return touchAndEvict(newSortBy, state.sortOrder, pageKey);
     });
   },
 
