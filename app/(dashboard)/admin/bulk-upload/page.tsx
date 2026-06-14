@@ -11,7 +11,7 @@
 "use client";
 import { DashboardSidebar } from "@/components";
 import BulkUploadHistory from "@/components/BulkUploadHistory";
-import config from "@/lib/config";
+import apiClient from "@/lib/api";
 import React, { useState, useRef } from "react";
 import toast from "react-hot-toast";
 import {
@@ -30,21 +30,6 @@ interface UploadResult {
     failed: number;
     errors?: string[];
   };
-}
-
-function getAuthToken(): string | null {
-  if (typeof document === 'undefined') return null;
-  const cookies = document.cookie.split(';');
-  for (let i = 0; i < cookies.length; i++) {
-    const cookie = cookies[i].trim();
-    if (cookie.startsWith('next-auth.session-token=')) {
-      return cookie.substring('next-auth.session-token='.length);
-    }
-    if (cookie.startsWith('__Secure-next-auth.session-token=')) {
-      return cookie.substring('__Secure-next-auth.session-token='.length);
-    }
-  }
-  return null;
 }
 
 const BulkUploadPage = () => {
@@ -111,17 +96,7 @@ const BulkUploadPage = () => {
       const formData = new FormData();
       formData.append("file", file);
 
-      const token = getAuthToken();
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
-
-      const response = await fetch(`${config.apiBaseUrl}/api/bulk-upload`, {
-        method: "POST",
-        body: formData,
-        headers,
-      });
+      const response = await apiClient.post("/api/bulk-upload", formData);
 
       const data = await response.json();
 

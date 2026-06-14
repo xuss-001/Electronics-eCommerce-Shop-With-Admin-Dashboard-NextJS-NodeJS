@@ -12,13 +12,15 @@ import React from "react";
 import ProductItem from "./ProductItem";
 import Heading from "./Heading";
 import apiClient from "@/lib/api";
+import { getServerAuthToken } from "@/lib/auth-token";
 
 const ProductsSection = async () => {
   let products = [];
   
   try {
+    const authToken = await getServerAuthToken();
     // sending API request for getting all products
-    const data = await apiClient.get("/api/products");
+    const data = await apiClient.get("/api/products", { authToken });
     
     if (!data.ok) {
       console.error('Failed to fetch products:', data.statusText);

@@ -11,6 +11,7 @@
 import React from "react";
 import ProductItem from "./ProductItem";
 import apiClient from "@/lib/api";
+import { getServerAuthToken } from "@/lib/auth-token";
 
 const Products = async ({ params, searchParams }: { params: { slug?: string[] }, searchParams: { [key: string]: string | string[] | undefined } }) => {
   // getting all data from URL slug and preparing everything for sending GET request
@@ -41,6 +42,8 @@ const Products = async ({ params, searchParams }: { params: { slug?: string[] },
   let products = [];
 
   try {
+    const authToken = await getServerAuthToken();
+
     // sending API request with filtering, sorting and pagination for getting all products
     const data = await apiClient.get(`/api/products?filters[price][$lte]=${
         searchParams?.price || 3000
@@ -50,7 +53,8 @@ const Products = async ({ params, searchParams }: { params: { slug?: string[] },
         params?.slug?.length! > 0
           ? `filters[category][$equals]=${params?.slug}&`
           : ""
-      }sort=${searchParams?.sort}&page=${page}`
+      }sort=${searchParams?.sort}&page=${page}`,
+      { authToken }
     );
 
     if (!data.ok) {
