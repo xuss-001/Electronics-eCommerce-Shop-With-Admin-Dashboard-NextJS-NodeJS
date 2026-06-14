@@ -51,16 +51,24 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
       });
   };
 
-  // functionality for updating product
   const updateProduct = async () => {
+    const merchantIdNum = Number(product?.merchantId);
+    const categoryIdNum = Number(product?.categoryId);
+    const priceNum = Number(product?.price);
+
     if (
+      !product?.merchantId ||
+      isNaN(merchantIdNum) ||
+      !product?.categoryId ||
+      isNaN(categoryIdNum) ||
       product?.title === "" ||
       product?.slug === "" ||
-      product?.price.toString() === "" ||
+      isNaN(priceNum) ||
+      priceNum < 0 ||
       product?.manufacturer === "" ||
       product?.description === ""
     ) {
-      toast.error("You need to enter values in input fields");
+      toast.error("Please enter valid values in all fields");
       return;
     }
 
@@ -102,34 +110,33 @@ const DashboardProductDetails = ({ params }: DashboardProductDetailsProps) => {
     }
   };
 
-  // fetching main product data including other product images
   const fetchProductData = async () => {
-    apiClient
-      .get(`/api/products/${id}`)
-      .then((res) => {
-        return res.json();
-      })
-      .then((data) => {
-        setProduct(data);
-      });
+    try {
+      const [productRes, imagesRes] = await Promise.all([
+        apiClient.get(`/api/products/${id}`),
+        apiClient.get(`/api/images/${id}`, { cache: "no-store" }),
+      ]);
 
-    const imagesData = await apiClient.get(`/api/images/${id}`, {
-      cache: "no-store",
-    });
-    const images = await imagesData.json();
-    setOtherImages((currentImages) => images);
+      const [productData, imagesData] = await Promise.all([
+        productRes.json(),
+        imagesRes.json(),
+      ]);
+
+      setProduct(productData);
+      setOtherImages(imagesData);
+    } catch (error) {
+      toast.error("Failed to load product data");
+    }
   };
 
-  // fetching all product categories. It will be used for displaying categories in select category input
   const fetchCategories = async () => {
-    apiClient
-      .get(`/api/categories`)
-      .then((res) => {
-        return res.json();
-      })
-      .then((data) => {
-        setCategories(data);
-      });
+    try {
+      const res = await apiClient.get(`/api/categories`);
+      const data = await res.json();
+      setCategories(data);
+    } catch (error) {
+      toast.error("Failed to load categories");
+    }
   };
 
   useEffect(() => {

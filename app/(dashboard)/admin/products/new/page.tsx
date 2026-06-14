@@ -32,14 +32,23 @@ const AddNewProduct = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const addProduct = async () => {
+    const merchantIdNum = Number(product.merchantId);
+    const categoryIdNum = Number(product.categoryId);
+    const priceNum = Number(product.price);
+
     if (
       !product.merchantId ||
+      isNaN(merchantIdNum) ||
+      !product.categoryId ||
+      isNaN(categoryIdNum) ||
       product.title === "" ||
       product.manufacturer === "" ||
       product.description === "" ||
-      product.slug === ""
+      product.slug === "" ||
+      isNaN(priceNum) ||
+      priceNum < 0
     ) {
-      toast.error("Please enter values in input fields");
+      toast.error("Please enter valid values in all fields");
       return;
     }
 
